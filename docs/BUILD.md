@@ -317,3 +317,13 @@ cd /home/user/Doubao/chats/38461586906884098/lx-music-mobile-rs
 - 修复 Android-only JNI 代码（`src/plugins/android_player.rs` 3 处 `get_string` 类型推断、`src/plugins/permissions.rs` 8 处 `Option/Result` 混用并新增 `call_optional_string`）；`cargo ndk -t arm64-v8a check --lib`（JDK17 + NDK 环境）通过 0 error。
 - 正式 `./scripts/build-android.sh release --offline` 在最终 `lx-music-mobile-rs` cdylib rustc 编译阶段峰值 RSS 3.3–3.4 GiB；4 GiB 无 swap 构建机可用内存耗尽，构建进程被终止以保护环境，release APK 未生成。已验证 thin LTO、关闭 LTO + codegen-units=256、App 单包 opt-level=1 均无法压进 4 GiB 安全预算。
 - 待解决：使用 ≥8 GiB 内存构建机（或拆分 Slint 生成代码）后重新构建唯一正式 release APK；未推送、未创建云端仓库，未交付 debug 包。
+
+
+## 第八十三批（2026-12-31）云端仓库与正式 release 构建
+
+- 云端仓库：`luanmuc/lx-music-mobile-rs`（main）；工作流 `.github/workflows/build-release.yml`（`workflow_dispatch` / `v*` tag 触发）：Ubuntu 16GiB runner + JDK17 + Android SDK 35/build-tools 35.0.0/NDK 26.1.10909125 + Rust aarch64-linux-android + cargo-ndk，运行 `bash scripts/build-android.sh release`，上传 workflow artifact 并创建/更新 GitHub Release。
+- 修复：移除已失效的 `android-actions/setup-android@v3`（上游 `sdkmanager tools` 包不存在），改为直接调用 runner 已有 cmdline-tools；`android/app/build.gradle` 添加 `lint { disable 'ExpiredTargetSdkVersion' }` 以保留 B27 `targetSdk 29` 并避免 lintVitalRelease 阻断。
+- 构建结果（run https://github.com/luanmuc/lx-music-mobile-rs/actions/runs/52808064888，success，6m36s）：Release `v1.9.4-b27-rs.1`，asset `lx-music-mobile-rs-1.9.4-b27-arm64-release.apk` 19,323,361 bytes，sha256 `bb03ada7db6c84cf092c0e57a9f5584efee7a522bba03cef4a4ef43ed464baae`。
+- 下载后校验：`apksigner verify` 通过（v1/v2，签名证书 `CN=lxmusic`）；`aapt dump badging` 确认 package `com.luanmuc.lxmusic.rs`、versionCode `399`、versionName `1.9.4-b27`、minSdk 21、targetSdk 29、compileSdk 35；Rust 产物仅 arm64-v8a。
+- 直链：https://github.com/luanmuc/lx-music-mobile-rs/releases/download/v1.9.4-b27-rs.1/lx-music-mobile-rs-1.9.4-b27-arm64-release.apk ；校验文件：https://github.com/luanmuc/lx-music-mobile-rs/releases/download/v1.9.4-b27-rs.1/SHA256SUMS.txt
+- 状态：release APK 已生成并完成包信息/签名审查（G-06 DONE）；G-04 真机验收、G-05 性能稳定性待用户设备验证。自建测试签名，正式对外发布前替换用户自有证书。
