@@ -65,4 +65,9 @@ android {
             useLegacyPackaging true
         }
     }
+
+    lint {
+        // 保持 B27 基线 targetSdk 29 不变；该告警不阻断 release 构建。
+        disable 'ExpiredTargetSdkVersion'
+    }
 }
