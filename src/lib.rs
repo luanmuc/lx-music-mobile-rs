@@ -3773,8 +3773,17 @@ fn apply_playback_started(ui: &MainWindow, app: &mut AppController) {
 pub fn run_ui() -> Result<(), slint::PlatformError> {
     use slint::ComponentHandle;
 
-    let ui = MainWindow::new()?;
+    crate::core::startup_diag::trace("run_ui", "creating MainWindow");
+    let ui = match MainWindow::new() {
+        Ok(ui) => ui,
+        Err(err) => {
+            crate::core::startup_diag::record_fatal("run_ui", &format!("MainWindow::new failed: {err}"));
+            return Err(err);
+        }
+    };
+    crate::core::startup_diag::trace("run_ui", "MainWindow ready");
     let Some(storage) = app_storage().cloned() else {
+        crate::core::startup_diag::record_fatal("run_ui", "storage not initialized");
         ui.set_status_text("存储尚未初始化".into());
         let _ = ui.run();
         return Ok(());
@@ -3783,14 +3792,17 @@ pub fn run_ui() -> Result<(), slint::PlatformError> {
         .get()
         .cloned()
         .unwrap_or_else(|| std::env::temp_dir().join("lx-music-mobile-rs"));
+    crate::core::startup_diag::trace("run_ui", "creating AppController");
     let controller = match AppController::new(storage, files_dir.clone()) {
         Ok(c) => Rc::new(RefCell::new(c)),
         Err(err) => {
+            crate::core::startup_diag::record_fatal("run_ui", &format!("AppController::new failed: {err}"));
             ui.set_status_text(format!("应用初始化失败：{err}").into());
             let _ = ui.run();
             return Ok(());
         }
     };
+    crate::core::startup_diag::trace("run_ui", "AppController ready");
     let lyric_playline_state = Rc::new(RefCell::new(
         crate::core::player::lyric_playline::LyricPlayLineState::default(),
     ));
@@ -3798,8 +3810,10 @@ pub fn run_ui() -> Result<(), slint::PlatformError> {
     apply_ui_language(&ui, &controller.borrow());
     let (job_tx, res_rx) = {
         let app = controller.borrow();
+        crate::core::startup_diag::trace("run_ui", "spawning app worker");
         app_worker::spawn_worker(app.online.clone(), app.sdk_http.clone(), files_dir.join("downloads"), app.runtime_log.clone())
     };
+    crate::core::startup_diag::trace("run_ui", "app worker ready");
 
     controller.borrow_mut().load_health_digest_config();
     // 初始 UI 数据
@@ -10015,7 +10029,12 @@ pub fn run_ui() -> Result<(), slint::PlatformError> {
             }
         },
     );
+    crate::core::startup_diag::trace("run_ui", "entering Slint event loop");
     let result = ui.run();
+    match &result {
+        Ok(()) => crate::core::startup_diag::trace("run_ui", "Slint event loop exited normally"),
+        Err(err) => crate::core::startup_diag::record_fatal("run_ui", &format!("Slint event loop failed: {err}")),
+    }
     drop(timer);
     result
 }
@@ -10023,10 +10042,26 @@ pub fn run_ui() -> Result<(), slint::PlatformError> {
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
 pub fn android_main(app: slint::android::AndroidApp) {
-    if let Some(files_dir) = app.internal_data_path() {
+    crate::core::startup_diag::init_android_logging();
+    crate::core::startup_diag::trace("android_main", "enter");
+    let internal_data = app.internal_data_path();
+    crate::core::startup_diag::trace(
+        "android_main",
+        if internal_data.is_some() {
+            "internal_data_path ready"
+        } else {
+            "internal_data_path unavailable"
+        },
+    );
+    crate::core::startup_diag::init(internal_data.as_deref());
+    if let Some(files_dir) = internal_data {
         let _ = APP_FILES_DIR.set(files_dir.clone());
-        if let Err(err) = init_app_storage(files_dir.join("lx-music-storage")) {
-            log::error!("init storage failed: {err}");
+        match init_app_storage(files_dir.join("lx-music-storage")) {
+            Ok(_) => crate::core::startup_diag::trace("android_main", "storage ready"),
+            Err(err) => {
+                log::error!("init storage failed: {err}");
+                crate::core::startup_diag::record_fatal("android_main", &format!("init storage failed: {err}"));
+            }
         }
     } else {
         log::error!("android internal_data_path unavailable; storage not initialized");
@@ -10047,16 +10082,26 @@ pub fn android_main(app: slint::android::AndroidApp) {
             }
         })
         .unwrap_or(1024);
-    let _ = plugins::android_player::init_from_app(&app, cache_size_mb);
-    let _ = plugins::desktop_lyric::init_from_app(&app);
-    let _ = plugins::permissions::init_from_app(&app);
+    crate::core::startup_diag::trace("android_main", &format!("cache size = {cache_size_mb} MB"));
+    let player_ok = plugins::android_player::init_from_app(&app, cache_size_mb);
+    let lyric_ok = plugins::desktop_lyric::init_from_app(&app);
+    let permission_ok = plugins::permissions::init_from_app(&app);
+    crate::core::startup_diag::trace(
+        "android_main",
+        &format!("jni bridges: player={player_ok} desktop_lyric={lyric_ok} permissions={permission_ok}"),
+    );
+    crate::core::startup_diag::trace("android_main", "calling slint::android::init");
     if let Err(err) = slint::android::init(app) {
         log::error!("slint android init failed: {err}");
+        crate::core::startup_diag::record_fatal("android_main", &format!("slint android init failed: {err}"));
         return;
     }
+    crate::core::startup_diag::trace("android_main", "slint android init ready; entering run_ui");
     if let Err(err) = run_ui() {
         log::error!("slint run failed: {err}");
+        crate::core::startup_diag::record_fatal("android_main", &format!("run_ui failed: {err}"));
     }
+    crate::core::startup_diag::trace("android_main", "exit");
 }
 
 #[cfg(test)]

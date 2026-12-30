@@ -2,6 +2,14 @@ package cn.toside.music.mobile;
 
 import android.app.NativeActivity;
 import android.content.Intent;
+import android.os.Bundle;
+import android.util.Log;
+
+import java.io.File;
+import java.io.FileWriter;
+import java.io.PrintWriter;
+import java.util.Date;
+
 import cn.toside.music.mobile.player.PermissionBridge;
 
 /**
@@ -10,6 +18,40 @@ import cn.toside.music.mobile.player.PermissionBridge;
  * 后续业务能力通过 JNI 调用同包下的平台薄层类，不在 Java 侧承载业务策略。
  */
 public class MainActivity extends NativeActivity {
+    private static final String TAG = "LXMusicCrash";
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        installCrashLogger();
+        super.onCreate(savedInstanceState);
+    }
+
+    /** 在 NativeActivity 加载原生库前安装 Java 未捕获异常记录，崩溃时写入 files/logs/java-crash.log。 */
+    private void installCrashLogger() {
+        final Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((thread, throwable) -> {
+            try {
+                File dir = new File(getFilesDir(), "logs");
+                if (!dir.exists()) dir.mkdirs();
+                File out = new File(dir, "java-crash.log");
+                try (FileWriter writer = new FileWriter(out, false);
+                     PrintWriter printer = new PrintWriter(writer)) {
+                    printer.println("time=" + new Date());
+                    printer.println("thread=" + thread.getName());
+                    throwable.printStackTrace(printer);
+                    printer.flush();
+                }
+                Log.e(TAG, "Uncaught exception in " + thread.getName(), throwable);
+            } catch (Throwable ignored) {
+            }
+            if (previous != null) {
+                previous.uncaughtException(thread, throwable);
+            } else {
+                android.os.Process.killProcess(android.os.Process.myPid());
+            }
+        });
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);

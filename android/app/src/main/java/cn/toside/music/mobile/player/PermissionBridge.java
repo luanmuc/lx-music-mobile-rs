@@ -47,7 +47,7 @@ import androidx.core.content.FileProvider;
 /** 运行时权限薄层：启动请求通知权限；桌面歌词等按需跳转悬浮窗/应用详情授权页。 */
 public final class PermissionBridge {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
-    private static Activity activity;
+    private static volatile Activity activity;
     private static volatile int qrState = 0; // 0 空闲 1 扫描中 2 成功 3 取消 4 失败 5 相机权限被拒
     private static volatile String qrContent = "";
     // 系统文件选择器（SAF）与旧版存储权限请求结果
@@ -69,24 +69,29 @@ public final class PermissionBridge {
 
     public static void init(Activity host) {
         activity = host;
-        try {
-            final View decor = host.getWindow().getDecorView();
-            final int threshold = (int) (host.getResources().getDisplayMetrics().heightPixels * 0.15f);
-            decor.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
-                @Override
-                public void onGlobalLayout() {
-                    try {
-                        Rect visible = new Rect();
-                        decor.getWindowVisibleDisplayFrame(visible);
-                        int rootHeight = decor.getRootView().getHeight();
-                        int hidden = rootHeight - visible.bottom;
-                        keyboardVisible = hidden > Math.max(threshold, 120);
-                    } catch (Exception ignored) {
+        // 原生线程只保存引用；窗口/View 访问必须投递回 Android 主线程，避免跨线程操作 ViewRootImpl。
+        MAIN.post(() -> {
+            final Activity current = activity;
+            if (current == null) return;
+            try {
+                final View decor = current.getWindow().getDecorView();
+                final int threshold = (int) (current.getResources().getDisplayMetrics().heightPixels * 0.15f);
+                decor.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
+                    @Override
+                    public void onGlobalLayout() {
+                        try {
+                            Rect visible = new Rect();
+                            decor.getWindowVisibleDisplayFrame(visible);
+                            int rootHeight = decor.getRootView().getHeight();
+                            int hidden = rootHeight - visible.bottom;
+                            keyboardVisible = hidden > Math.max(threshold, 120);
+                        } catch (Throwable ignored) {
+                        }
                     }
-                }
-            });
-        } catch (Exception ignored) {
-        }
+                });
+            } catch (Throwable ignored) {
+            }
+        });
     }
 
     /** 收集 ACTION_VIEW 的 lxmusic:// 深链；由 MainActivity onResume/onNewIntent 调用。 */

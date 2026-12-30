@@ -37,6 +37,7 @@ pub mod source_contract;
 pub mod songlist;
 pub mod theme;
 pub mod source_health_persistence;
+pub mod startup_diag;
 pub mod user_api;
 pub mod user_api_init;
 pub mod user_api_service;

@@ -21,7 +21,7 @@ import android.widget.TextView;
  */
 public final class DesktopLyricBridge {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
-    private static Context appContext;
+    private static volatile Context appContext;
     private static TextView view;
     private static WindowManager windowManager;
     private static String pendingText = "";

@@ -94,12 +94,12 @@
 
 | ID | 验收项 | 验收方法 | 状态 |
 |---|---|---|---|
-| G-01 | Rust 单元测试：player/music/download/license/source/health 等活跃核心逻辑逐函数对照测试；第七十七批移除旧原型 121 项重复测试后活跃链路 **530 passed / 0 failed**，`cargo check --lib` 0 warning | `cargo test` + 原 TS 行为向量 | WIP（持续补充） |
+| G-01 | Rust 单元测试：player/music/download/license/source/health 等活跃核心逻辑逐函数对照测试；第八十四批（2026-12-31）启动诊断与工具链修复后活跃链路 **532 passed / 0 failed**，`cargo check --lib` 0 warning | `cargo test` + 原 TS 行为向量 | WIP（持续补充） |
 | G-02 | 原仓库 `scripts/check_*.js` 等价回归：`scripts/check_parity.sh` 断言下载/播放/授权/权限/音源/健康/i18n/列表测试组与文档约束并跑全量 `cargo test --lib` | 移植/适配为 Rust 测试 | DONE（第七十七批） |
 | G-03 | 真源回归：内置音源 + 至少一组用户 `lx-source.js` 搜索/取链/歌词/歌单/健康 | 真机或宿主 QuickJS 运行 | DONE（第八十批：`tests/source_regression_live.rs` 实测 kw 搜索/歌单、wy 榜单/歌词、内置聚合源 v10.15.0 5 平台取链/封面/歌词/健康、用户 `lx-source.js` musicUrl/lyric/pic/health 全通过；生产旧结构转换 `to_old_music_info` 验证；`1 passed / 0 failed`） |
 | G-04 | 真机验收：安装、冷启动、后台长播、弹窗/权限、下载、激活、更新、日志、健康 | 用户真机验收包 | TODO |
-| G-05 | 性能/稳定性不劣化：冷启、内存、长播、快速切歌；无新增崩溃/泄漏 | 真机+日志对照 | TODO |
-| G-06 | 无临时调试页/调试开关/占位功能残留；最终只交一个完整测试 APK | 构建产物审查 | DONE（第八十三批云端产物：`v1.9.4-b27-rs.1` 单个 arm64-v8a release APK `lx-music-mobile-rs-1.9.4-b27-arm64-release.apk` 19,323,361 bytes，sha256 `bb03ada7db6c84cf092c0e57a9f5584efee7a522bba03cef4a4ef43ed464baae`；`apksigner verify` v1/v2 通过，`aapt dump badging` 确认 package `com.luanmuc.lxmusic.rs`、versionCode 399、versionName 1.9.4-b27、minSdk 21/targetSdk 29、compileSdk 35；前批已扫无调试页/占位残留；自建测试签名正式发布前替换） |
+| G-05 | 性能/稳定性不劣化：冷启、内存、长播、快速切歌；无新增崩溃/泄漏 | 真机+日志对照 | WIP（第八十四批已定位并修复首个 release 启动闪退根因：NDK r26 libc++ 缺失 `std::__ndk1::__hash_memory` 导致 `dlopen` 失败；升级 NDK r30 + 构建期符号审计 + logcat/启动/崩溃文件诊断，待 rs.2 真机复验冷启与长播） |
+| G-06 | 无临时调试页/调试开关/占位功能残留；最终只交一个完整测试 APK | 构建产物审查 | WIP（第八十三批 `v1.9.4-b27-rs.1` 启动闪退已由第八十四批定位为原生符号不匹配；NDK r30 + 符号审计修复后待云端重建 `v1.9.4-b27-rs.2` 并重做产物校验） |
 
 ## 未完成项清单（第五十八批只读审计补录，2026-12-29）
 

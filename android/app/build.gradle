@@ -6,7 +6,7 @@ android {
     namespace 'cn.toside.music.mobile'
     compileSdk 35
     buildToolsVersion '35.0.0'
-    ndkVersion '26.1.10909125'
+    ndkVersion '30.0.16248370'
 
     defaultConfig {
         // 开发期独立包名，避免覆盖原正式版 com.luanmuc.lxmusic；最终发布包名由用户确认后再定。

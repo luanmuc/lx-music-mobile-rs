@@ -20,8 +20,8 @@ jobs:
     env:
       ANDROID_PLATFORM: '35'
       ANDROID_BUILD_TOOLS_VERSION: '35.0.0'
-      NDK_VERSION: '26.1.10909125'
-      RELEASE_TAG: 'v1.9.4-b27-rs.1'
+      NDK_VERSION: '30.0.16248370'
+      RELEASE_TAG: 'v1.9.4-b27-rs.2'
       APK_NAME: 'lx-music-mobile-rs-1.9.4-b27-arm64-release.apk'
     steps:
       - name: Checkout
@@ -53,13 +53,11 @@ jobs:
         with:
           shared-key: android-arm64-release
 
-      - name: Install cargo-ndk
-        run: cargo install cargo-ndk --locked
-
       - name: Configure Android build environment
         run: |
           echo "ANDROID_HOME=${ANDROID_SDK_ROOT}" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_HOME=${ANDROID_SDK_ROOT}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK=${ANDROID_SDK_ROOT}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
           echo "ANDROID_JAR=${ANDROID_SDK_ROOT}/platforms/android-35/android.jar" >> "$GITHUB_ENV"
           echo "LIBCLANG_PATH=${ANDROID_SDK_ROOT}/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/lib" >> "$GITHUB_ENV"
           echo "${ANDROID_SDK_ROOT}/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_PATH"
@@ -93,6 +91,6 @@ jobs:
           else
             gh release create "$RELEASE_TAG" dist/* \
               --title "落雪音乐 Rust 重写版 1.9.4-b27 (arm64)" \
-              --notes "Rust/Slint 等价重写正式 release 包（arm64-v8a）。versionName 1.9.4-b27，versionCode 399。自建测试签名，正式对外发布前请替换签名证书。" \
+              --notes "Rust/Slint 等价重写正式 release 包（arm64-v8a）。versionName 1.9.4-b27，versionCode 399。修复启动闪退：统一 Android NDK r30 libc++ 符号（__hash_memory），并加入原生符号审计与启动诊断日志。自建测试签名，正式对外发布前请替换签名证书。" \
               --target "$GITHUB_SHA"
           fi

@@ -5,8 +5,8 @@
 | 组件 | 路径 / 版本 | 备注 |
 |---|---|---|
 | Rust | `~/.cargo/bin/rustc 1.101.0` | 已装 `aarch64-linux-android` target |
-| cargo-ndk | `4.1.2` | 已安装到 `~/.cargo/bin` |
-| Android SDK | `/home/user/android-sdk` | `platforms/android-35`，`build-tools/35.0.0`（另有 34.0.0），`ndk/26.1.10909125` |
+| cargo-ndk | `4.1.2` | 已安装；第八十四批起因会覆盖 NDK r30 bindgen 的 target 参数，Android 构建改由脚本显式环境变量直驱 cargo |
+| Android SDK | `/home/user/android-sdk` | `platforms/android-35`，`build-tools/35.0.0`（另有 34.0.0），`ndk/30.0.16248370`（NDK r30，匹配 Skia 预编译库 libc++ 21 符号） |
 | JDK 17 | `/home/user/jdk17`（Temurin 17.0.21.1） | 系统默认 java 仍是 11；构建脚本显式使用 JDK 17 |
 | Gradle | 8.8（wrapper 缓存已有） | 与原版 AGP 8.6.1 对齐 |
 | Slint | 1.19.1 | Android 后端特性 `backend-android-activity-06` |
@@ -27,8 +27,9 @@ cd /home/user/Doubao/chats/38461586906884098/lx-music-mobile-rs
 脚本会：
 
 1. 导出 `ANDROID_HOME`、`ANDROID_NDK_HOME`、`ANDROID_PLATFORM=35`、`ANDROID_BUILD_TOOLS_VERSION=35.0.0`、`ANDROID_JAR`、`JAVA_HOME=/home/user/jdk17`、`LIBCLANG_PATH=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/lib`（供 `rquickjs-sys` bindgen 使用）。
-2. `cargo ndk -t arm64-v8a -o android/app/src/main/jniLibs build --release --lib`。
-3. `cd android && ./gradlew --console=plain assembleDebug|assembleRelease`。
+2. 显式设置 `CC/CXX/AR_aarch64_linux_android`、`CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER` 与 `BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android`（`--target=aarch64-linux-android21 --sysroot=... -I.../usr/include/aarch64-linux-android -isystem .../lib/clang/21/include`），执行 `cargo build --release --lib --target aarch64-linux-android` 并复制到 `android/app/src/main/jniLibs/arm64-v8a/`。
+3. 运行 `scripts/check-android-symbols.sh`，拦截未解析的 `std::__ndk1::*` 符号（旧包曾因 `__hash_memory` 在 Android `dlopen` 阶段闪退）。
+4. `cd android && ./gradlew --console=plain assembleDebug|assembleRelease`。
 
 产物（全部重写完成、恢复出包后）：`android/app/build/outputs/apk/release/app-release.apk`。历史最后一包为第三十一批 debug 验证包 `android/app/build/outputs/apk/debug/app-debug.apk`（21MB，sha256 `14df0aa2f57738af4a49f8f767808dbc80126b77dc53f26aef50f96fb80e9010`），第三十二批起按要求未构建任何 APK。本地已生成 `android/lxmusic-release.jks` 并配置 `signingConfigs.release`（第八十一批已对齐 B27：versionCode `399`、versionName `1.9.4-b27`），供最终正式包使用，正式对外发布前应替换为用户自有安全证书。
 
@@ -38,7 +39,7 @@ cd /home/user/Doubao/chats/38461586906884098/lx-music-mobile-rs
 
 - `MainActivity` 继承 `android.app.NativeActivity`；AndroidManifest 通过 `android.app.lib_name=lx_music_mobile_rs` 指定原生库。
 - 开发期 `applicationId = com.luanmuc.lxmusic.rs`，避免覆盖原正式版 `com.luanmuc.lxmusic`；最终包名待用户确认。
-- 保持原版 `minSdk 21 / targetSdk 29 / compileSdk 35 / ndk 26.1.10909125 / AGP 8.6.1 / Gradle 8.8`。
+- 保持原版 `minSdk 21 / targetSdk 29 / compileSdk 35 / AGP 8.6.1 / Gradle 8.8`；Android NDK 工具链使用 r30 `30.0.16248370`（匹配 Skia 预编译库 libc++ 21）。
 - 目前仅 `arm64-v8a`；后续按需要补其他 ABI。
 - 已加入 Media3 1.8.0（`media3-exoplayer`/`media3-session`）薄执行层：`player/Media3PlaybackService.java`（ExoPlayer + MediaSessionService）与 `player/PlayerBridge.java`（JNI 原语桥）；Rust 侧 `plugins/android_player.rs` 通过 Activity ClassLoader 调用桥类，`plugins/media3_queue.rs` 构造队列 JSON。Manifest 已声明网络/前台服务/唤醒锁/通知权限与 `mediaPlayback` 服务。
 - `ui/main.slint` 已从占位壳替换为 B24 Vertical 主界面可交互多视图（搜索/歌单/排行榜/收藏/下载/设置/音源健康/音源管理 + 抽屉 + 迷你播放栏 + 播放详情 + 歌单详情），`src/lib.rs` 通过 120ms 轮询后台 worker 与 Media3 状态并接线搜索/榜单/歌单/收藏/队列取链/歌词/下载/设置循环/音源切换/桌面歌词；仍未实现 238 屏全量逐页复刻。
@@ -327,3 +328,12 @@ cd /home/user/Doubao/chats/38461586906884098/lx-music-mobile-rs
 - 下载后校验：`apksigner verify` 通过（v1/v2，签名证书 `CN=lxmusic`）；`aapt dump badging` 确认 package `com.luanmuc.lxmusic.rs`、versionCode `399`、versionName `1.9.4-b27`、minSdk 21、targetSdk 29、compileSdk 35；Rust 产物仅 arm64-v8a。
 - 直链：https://github.com/luanmuc/lx-music-mobile-rs/releases/download/v1.9.4-b27-rs.1/lx-music-mobile-rs-1.9.4-b27-arm64-release.apk ；校验文件：https://github.com/luanmuc/lx-music-mobile-rs/releases/download/v1.9.4-b27-rs.1/SHA256SUMS.txt
 - 状态：release APK 已生成并完成包信息/签名审查（G-06 DONE）；G-04 真机验收、G-05 性能稳定性待用户设备验证。自建测试签名，正式对外发布前替换用户自有证书。
+
+
+## 第八十四批（2026-12-31）启动闪退根因、工具链修复与启动诊断
+
+- 根因证据：旧 `v1.9.4-b27-rs.1` 的 `liblx_music_mobile_rs.so` 动态符号表存在未解析符号 `_ZNSt6__ndk113__hash_memoryEPKvm`（`UND`）且动态段含 `BIND_NOW`；该符号由 Skia 0.157.0 预编译静态库（Clang 21/libc++ 21 构建）引用，旧 NDK r26 `libc++_static.a` 不提供，Android `dlopen` 加载原生库即失败，`NativeActivity` 启动闪退；桌面构建宿主 libc++ 提供该符号，因此此前未暴露。
+- 工具链：NDK 升级到 r30 `30.0.16248370`（`libc++_static.a` / `libc++_shared.so` 均含该符号）；`scripts/build-android.sh` 改为显式环境变量直驱 `cargo build --target aarch64-linux-android`（规避 `cargo-ndk 4.1.2` 覆盖 `BINDGEN_EXTRA_CLANG_ARGS_*` 导致 NDK r30 头文件报 `Unversioned target triples are not supported!`）；新增 `scripts/check-android-symbols.sh` 并在构建中执行，若再次出现未解析 `std::__ndk1::*` 符号直接失败。
+- 启动诊断：新增 `src/core/startup_diag.rs`（Android `__android_log_write` logcat 桥、`files/logs/startup.log` 启动节点、Rust panic 记录 `rust-panic.log`）；`MainActivity.onCreate` 在 `super.onCreate` 前安装 Java 未捕获异常处理器写 `files/logs/java-crash.log`；`PermissionBridge.init` 的窗口 View 监听改为 `MAIN.post` 到 Android 主线程；`android_main` / `run_ui` 关键节点写追踪。
+- 架构文档：新增 `docs/ARCHITECTURE.md`，明确原版 RN/TS 直译遗留的中心控制器/闭包刷新/线程模型问题，给出域规则、应用服务、UI 适配、平台端口、启动诊断五层目标架构与渐进迁移顺序（阶段 0 本批完成）。
+- 验证：`cargo check --lib` 0 warning；`CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_TEST_INCREMENTAL=false CARGO_PROFILE_TEST_CODEGEN_UNITS=256 cargo test --lib -q` → **532 passed / 0 failed**；Android `cargo check --target aarch64-linux-android --lib`（NDK r30 + 正确 bindgen target）通过；`scripts/check-android-symbols.sh` 对旧包 `.so` 实测能报错拦截 `__hash_memory`。
