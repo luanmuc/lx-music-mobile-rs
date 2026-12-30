@@ -14,7 +14,7 @@ name = "lx-music-mobile-rs"
 path = "src/main.rs"
 
 [dependencies]
-slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-femtovg"] }
+slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-femtovg", "unstable-fontique-012"] }
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
@@ -39,10 +39,10 @@ image = { version = "0.25.10", default-features = false, features = ["jpeg", "pn
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"
-slint = { version = "1.19.1", default-features = false, features = ["backend-android-activity-06"] }
+slint = { version = "1.19.1", default-features = false, features = ["backend-android-activity-06", "unstable-fontique-012"] }
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
-slint = { version = "1.19.1", default-features = false, features = ["backend-winit", "renderer-femtovg"] }
+slint = { version = "1.19.1", default-features = false, features = ["backend-winit", "renderer-femtovg", "unstable-fontique-012"] }
 
 [build-dependencies]
 slint-build = "1.19.1"

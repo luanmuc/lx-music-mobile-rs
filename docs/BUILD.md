@@ -340,3 +340,14 @@ cd /home/user/Doubao/chats/38461586906884098/lx-music-mobile-rs
 - 云端重建：run https://github.com/luanmuc/lx-music-mobile-rs/actions/runs/52817161015 成功，Release `v1.9.4-b27-rs.2`，asset `lx-music-mobile-rs-1.9.4-b27-arm64-release.apk` 19,281,422 bytes，sha256 `9acbba8a854a9adbb268acb3719eaf22030cf07a793688c8be62b0d1009ab617`；解包 `liblx_music_mobile_rs.so` 经 `llvm-readelf --dyn-syms` 与 `scripts/check-android-symbols.sh` 校验无未解析 libc++ 符号；`apksigner verify` v1/v2 通过；`aapt dump badging`：package `com.luanmuc.lxmusic.rs`、versionCode 399、versionName 1.9.4-b27、minSdk 21/targetSdk 29、compileSdk 35、arm64-v8a。
 - 直链：https://github.com/luanmuc/lx-music-mobile-rs/releases/download/v1.9.4-b27-rs.2/lx-music-mobile-rs-1.9.4-b27-arm64-release.apk ；校验文件：https://github.com/luanmuc/lx-music-mobile-rs/releases/download/v1.9.4-b27-rs.2/SHA256SUMS.txt
 - 诊断落盘位置（若真机仍有异常）：应用内部 `files/logs/startup.log`、`rust-panic.log`、`java-crash.log`，同时 Rust 日志进入 logcat tag `lx-music-rs`，Java 未捕获异常 tag `LXMusicCrash`。
+
+## 第八十五批（2026-12-31）修复 Android 中文乱码/方块（内置 CJK 字体）
+
+- 真机现象：rs.2 正常启动但所有中文显示为方块，英文/数字与 icomoon 图标正常。
+- 根因：Slint Android 后端未发现系统 CJK 字体，`ui/main.slint` 只嵌入了 `assets/fonts/icomoon.ttf` 图标字体，默认 sans-serif 不含中文字形；桌面端因宿主机系统字体回退正常，未暴露。
+- 修复：
+  - `assets/fonts/NotoSansCJKsc-Regular.otf`：从系统 Noto Sans CJK Regular TTC 提取的 SC 字面（16,437,340 bytes），SIL OFL 1.1，许可证随仓 `assets/fonts/LICENSE-NotoSansCJK.txt`。
+  - `Cargo.toml`：Slint（三处 target/feature 配置）启用 `unstable-fontique-012`。
+  - `src/ui_fonts.rs`：`BUNDLED_CJK_FONT = include_bytes!(...)`，`ensure_bundled_ui_fonts()` 通过 `slint::fontique_012::shared_collection()` 注册字体，将 `SansSerif`/`SystemUi`/`UiSansSerif` 通用字族设为该字体，并为 `Hani`/`Hira`/`Kana`/`Hang`/`Bopo` 脚本追加回退；`run_ui()` 在 `MainWindow::new()` 之前调用，覆盖桌面与 Android。
+  - `build.rs` 增加字体文件 `rerun-if-changed`；新增单测校验字体数据可被 fontique 解析且包含 `Noto Sans CJK SC` 字族。
+- 验证：`cargo check --lib` 0 warning；`CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_TEST_INCREMENTAL=false CARGO_PROFILE_TEST_CODEGEN_UNITS=256 cargo test --lib -q` → **533 passed / 0 failed**；Android `cargo check --target aarch64-linux-android --lib`（NDK r30 环境）通过。云端构建 `v1.9.4-b27-rs.3` 待记录。

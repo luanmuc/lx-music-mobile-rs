@@ -31,6 +31,7 @@ pub mod lang;
 pub mod plugins;
 pub mod setting_defs;
 pub mod ui_i18n;
+pub mod ui_fonts;
 pub mod store;
 pub mod utils;
 
@@ -3773,6 +3774,7 @@ fn apply_playback_started(ui: &MainWindow, app: &mut AppController) {
 pub fn run_ui() -> Result<(), slint::PlatformError> {
     use slint::ComponentHandle;
 
+    crate::ui_fonts::ensure_bundled_ui_fonts();
     crate::core::startup_diag::trace("run_ui", "creating MainWindow");
     let ui = match MainWindow::new() {
         Ok(ui) => ui,
