@@ -382,3 +382,5 @@ cd /home/user/Doubao/chats/38461586906884098/lx-music-mobile-rs
 - 新组件：`ui/types.slint`、`ui/components/empty_pic.slint`、`ui/components/online_song_row.slint`、`ui/components/songlist_grid.slint`；重写搜索页 OnlineList 行/footer、歌单动态列网格、SourceSelector Menu、SearchTipList、SearchTypeTab 1.4px 下划线、HistoryChip 高度与 500ms 长按、历史清空按钮尺寸。
 - Rust：`make_songlist_rows` 修复 idx 全部为 0 与 source_label 为空。
 - 验证：`cargo check --lib` 0 warning；`CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_TEST_INCREMENTAL=false CARGO_PROFILE_TEST_CODEGEN_UNITS=256 cargo test --lib -q` → 535 passed / 0 failed；Android `cargo check --target aarch64-linux-android --lib` 通过。
+
+- 云端构建：run https://github.com/luanmuc/lx-music-mobile-rs/actions/runs/52891668935 成功，Release `v1.9.4-b27-rs.5`，APK 32,975,843 bytes，sha256 `637bc80e67e75f4a177c8582a3e38917ea421f2d7bbdba0729093e0da01a2cb2`；本地下载 sha256 一致，apksigner 通过，aapt package `com.luanmuc.lxmusic.rs`、versionCode 399、versionName 1.9.4-b27。直链：https://github.com/luanmuc/lx-music-mobile-rs/releases/download/v1.9.4-b27-rs.5/lx-music-mobile-rs-1.9.4-b27-arm64-release.apk ；校验文件：https://github.com/luanmuc/lx-music-mobile-rs/releases/download/v1.9.4-b27-rs.5/SHA256SUMS.txt。

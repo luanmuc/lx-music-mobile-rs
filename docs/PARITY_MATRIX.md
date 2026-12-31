@@ -265,3 +265,4 @@
 
 - 2026-12-31 进度（第八十七批·Home 竖屏共享框架 + UI 组件化/Rust 投影分层）：删除自创底部 5-tab 与平铺播放条，按 B27 重写 HomePlayerBar/Header/Search HeaderBar+BlankView/DrawerNav/横屏 Aside 并接 `base-scale`（Android density/statusBar 实测）；ThemeColors 40 token 精确生成；新增 `ui/theme.slint` + 5 个 `ui/components/*.slint` 与 `src/ui_model/player_bar.rs`（2 单测）；`cargo check --lib` 0 warning、`cargo test --lib` **535 passed / 0 failed**、Android check 通过。其余页面仍待按 B27 组件树逐页重写。云端 `v1.9.4-b27-rs.4` run `52879723087` 成功（32,955,359 bytes，sha256 `88c329c807288f07484c8fb422114daa4096be0812d617176990bfe81d5450f4`）；G-06 以 rs.4 为准、旧 rs.1..rs.3 废弃。
 - 2026-12-31 进度（第八十八批·搜索页组件化）：新增 SonglistGrid/OnlineSongRow/EmptyPic 并逐公式对齐 B27；47 语义 token；源码菜单/联想浮层/热搜历史/下划线/长按；修复歌单 idx/source_label；535 tests passed + Android check 通过。
+- 第八十八批云端产物 `v1.9.4-b27-rs.5` run `52891668935` 成功（APK 32,975,843 bytes，sha256 `637bc80e67e75f4a177c8582a3e38917ea421f2d7bbdba0729093e0da01a2cb2`，旧 rs.1..rs.4 废弃）。
