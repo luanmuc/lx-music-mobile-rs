@@ -353,3 +353,23 @@ cd /home/user/Doubao/chats/38461586906884098/lx-music-mobile-rs
 - 验证：`cargo check --lib` 0 warning；`CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_TEST_INCREMENTAL=false CARGO_PROFILE_TEST_CODEGEN_UNITS=256 cargo test --lib -q` → **533 passed / 0 failed**；Android `cargo check --target aarch64-linux-android --lib`（NDK r30 环境）通过。
 - 云端构建：run https://github.com/luanmuc/lx-music-mobile-rs/actions/runs/52856546735 成功，Release `v1.9.4-b27-rs.3`，APK 32,878,165 bytes，sha256 `21b885f408c399ee162aa5ee8615ae049427f1a608f7a3a6425e01a9dfdc1cfa`；解包 `.so` 44,785,272 bytes，`strings -el` 确认含 `Noto Sans CJK SC` 字体名称数据；`scripts/check-android-symbols.sh` 通过、无 `_ZNSt6__ndk1*` 未解析符号；`apksigner verify` v1/v2 通过；`aapt dump badging`：package `com.luanmuc.lxmusic.rs`、versionCode 399、versionName 1.9.4-b27、minSdk 21/targetSdk 29、compileSdk 35、arm64-v8a。
 - 直链：https://github.com/luanmuc/lx-music-mobile-rs/releases/download/v1.9.4-b27-rs.3/lx-music-mobile-rs-1.9.4-b27-arm64-release.apk ；校验文件：https://github.com/luanmuc/lx-music-mobile-rs/releases/download/v1.9.4-b27-rs.3/SHA256SUMS.txt
+
+## 第八十六批（2026-12-31）按 B27 重修 ModalContent / LicenseModal / VersionModal 与主题语义 token
+
+- 触发：rs.3 真机截图显示授权/更新内容在搜索页上叠成白底，无遮罩/卡片边界、长文不换行且布局与 B27 不符。核对 B27 源码发现根因：① Slint 8 位 hex 颜色格式是 `#RRGGBBAA`，旧 `ui/main.slint` 全部按 Android `#AARRGGBB` 书写，所有 8 位色实际 alpha=0，遮罩/边框/高亮全透明；② 旧 LicenseModal 为全屏白板、旧 VersionModal 为固定高圆角10卡片并把全部版本信息拼成一段文本；③ `ThemePalette` 多个语义 token 为近似手填值。
+- 改动：
+  - `ui/main.slint`：全部 8 位颜色改为正确 alpha 位置（无 `#……00` 残留）；`ThemeColors` 新增并默认对齐 green 主题的 `primary-light-100-alpha-100`、`primary-alpha-900/800/600/100`、`button-background`、`button-font`、`border-background`、`primary-font-active`，默认 `background/surface-alt/border/primary-soft/danger` 修正为 B27 green 实际值。
+  - `src/core/theme.rs` + `src/lib.rs::apply_theme`：16 主题按 B27 `themes.ts` 与 `buildActiveThemeColors` 精确生成并推送全部语义 token（content/main background、各 alpha、button、border、primary-font-active）。
+  - `src/navigation/components/ModalContent + LicenseModal` 对应重写：遮罩 `#3232324d`、居中卡片宽 90% 高 78% 圆角4、20px 主色浅色 header、状态卡（圆点/状态/授权 ID 提示）、设备码+复制 chip、扫码按钮、多行 TextInput、错误/相机设置/成功横幅、双药丸按钮（busy 禁态）、页脚吊销清单时间与清除授权；控制器新增 `license_modal_state()`，拆分 `license_error/license_message`，新增 `license-copy-device` 回调、格式校验、扫码 busy 状态，清除授权提示改为原版文案。
+  - `src/navigation/components/ModalContent + VersionModal` 对应重写：`VersionModalView` 改为 `latest/current/desc/history: Vec<VersionHistoryItem>` 结构化字段，独立标签 + 13px lineHeight18 可换行说明与历史版本列表、主色 tip、等宽圆角4 忽略/关闭/确认按钮（disabled 0.3、后台下载/安装/重试状态不变）。
+- 验证：`cargo check --lib` 0 warning；`CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_TEST_INCREMENTAL=false CARGO_PROFILE_TEST_CODEGEN_UNITS=256 cargo test --lib -q` → **533 passed / 0 failed**（`version_modal_view_states_and_history_filter` 改为断言结构化字段）。
+- 状态：本地提交；未构建 APK、未推送/未建云端仓库；其余弹窗与页面仍待逐页按 B27 核对，真机视觉待 G-04 复验。
+
+
+## 第八十七批（2026-12-31）按 B27 重修 Home 共享框架 + Slint 组件化 / Rust UI 投影分层
+
+- 触发：rs.3 真机截图被用户指出“完全两个 APP”；并追问是否按源码直译导致 Rust 架构不合适。
+- 根因与架构结论：行为仍以 B27 唯一蓝本，但实现不能把 React 组件树压平成 7.8k 行 Slint 单文件：旧版底部 5-tab 导航/平铺播放条均为原版不存在，Header/Drawer/PlayerBar 未走 `scaleSizeW/H`。目标 UI 架构改为“theme.slint + 每原版组件一个 `ui/components/*.slint` + main.slint 只装配”，展示格式化逻辑放 `src/ui_model/*`；AppController 仍作聚合门面，不在 UI 纠偏期大爆炸拆分。
+- 改动：删除竖屏底部 5-tab 与旧平铺播放条，按 B27 重写 `HomePlayerBar`（悬浮圆角卡片/64% 胶囊三键/进度条/PlayQualityTag/标题/状态行）、Header（42+statusBar、无底边框、menu e920）、Search HeaderBar/BlankView/chips（scaleSize 缩放）、DrawerNav（统计 Header + 原版菜单 + TimeoutExit/back_home/nav_exit）、横屏 Aside（68 宽仅图标）；`ThemePalette` 40 个语义 token；Slint `base-scale` 由 Android `PermissionBridge.getUiMetrics()` 的 widthPx/heightPx/density/statusBarPx 按 `min(w/375,h/667,3.1)/density` 计算；抽取 `ui/theme.slint` 与 5 个组件文件；新增 `src/ui_model/player_bar.rs` 两个纯投影函数与 2 项单测。
+- 验证：`cargo check --lib` 0 warning；`CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_TEST_INCREMENTAL=false CARGO_PROFILE_TEST_CODEGEN_UNITS=256 cargo test --lib -q` → **535 passed / 0 failed**；Android `cargo check --target aarch64-linux-android --lib`（NDK r30 环境）通过。
+- 未完成：搜索结果/歌单/排行榜/收藏/下载/设置/播放详情等页面仍为旧近似实现，继续逐页按 B27 组件树重写。

@@ -1,0 +1,8 @@
+import { ThemeColors } from "../theme.slint";
+
+// 原版 Text/Icon 在 theme.fontShadow 开启时统一加 c-primary-dark-300-alpha-800 阴影。
+// Slint 1.19 的 Text 不支持 drop-shadow-*，此处用同色 0.3px 描边近似原版 0.2 偏移/2 模糊的文字阴影。
+export component AppText inherits Text {
+    stroke: ThemeColors.font-shadow ? ThemeColors.font-shadow-color : transparent;
+    stroke-width: ThemeColors.font-shadow ? 0.3px : 0px;
+}

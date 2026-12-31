@@ -1,0 +1,35 @@
+import { ThemeColors } from "../theme.slint";
+import { AppText } from "app_text.slint";
+
+export component SearchTypeTab inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+    property <float> bs: ThemeColors.base-scale;
+    property <float> fs: ThemeColors.font-scale;
+    property <length> pad-h: Math.floor(8 * bs) * fs * 1px;
+    property <length> text-pad-h: Math.floor(2 * bs) * fs * 1px;
+    property <length> text-pad-v: Math.floor(3 * bs) * fs * 1px;
+    height: Math.floor(42 * bs) * fs * 1px;
+    width: label-text.preferred-width + 2 * text-pad-h + 2 * pad-h;
+    background: transparent;
+    label-text := AppText {
+        text: root.label;
+        x: root.pad-h + root.text-pad-h;
+        y: (parent.height - (18px * root.fs + 2 * root.text-pad-v)) / 2;
+        width: parent.width - 2 * root.pad-h - 2 * root.text-pad-h;
+        height: 18px * root.fs + 2 * root.text-pad-v;
+        font-size: 15px * root.fs;
+        color: root.active ? ThemeColors.primary-font-active : ThemeColors.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    Rectangle {
+        x: root.pad-h + root.text-pad-h;
+        y: label-text.y + label-text.height - 3px;
+        width: label-text.width;
+        height: 3px;
+        background: root.active ? ThemeColors.primary-light-100-alpha-800 : transparent;
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}

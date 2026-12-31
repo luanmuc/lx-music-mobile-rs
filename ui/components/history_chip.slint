@@ -1,0 +1,51 @@
+import { ThemeColors } from "../theme.slint";
+import { AppText } from "app_text.slint";
+
+// 对应原版 BlankView/HistorySearch.tsx 的 ListItem：点击搜索、长按删除。
+export component HistoryChip inherits Rectangle {
+    in property <string> label;
+    in property <int> index;
+    property <bool> pressing: false;
+    property <bool> long-fired: false;
+    callback clicked();
+    callback long-pressed();
+    property <float> fs: ThemeColors.font-scale;
+    property <float> bs: ThemeColors.base-scale;
+    height: 24px * fs;
+    width: hist-text.preferred-width + 2 * Math.floor(10 * bs) * fs * 1px;
+    border-radius: 4px;
+    background: ThemeColors.button-background;
+    hist-text := AppText {
+        text: root.label;
+        width: parent.width;
+        height: parent.height;
+        font-size: 13px * fs;
+        color: ThemeColors.button-font;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    TouchArea {
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) {
+                root.pressing = true;
+                root.long-fired = false;
+            } else if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
+                root.pressing = false;
+            }
+        }
+        clicked => {
+            root.pressing = false;
+            if (!root.long-fired) { root.clicked(); }
+        }
+    }
+    Timer {
+        interval: 600ms;
+        running: root.pressing;
+        triggered => {
+            root.long-fired = true;
+            root.pressing = false;
+            root.long-pressed();
+        }
+    }
+}

@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.Configuration;
+import android.util.DisplayMetrics;
 import android.webkit.MimeTypeMap;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -958,6 +959,17 @@ public final class PermissionBridge {
             qrState = 0;
             qrContent = "";
         }
+    }
+
+    /** B27 pixelRatio.ts 所需的屏幕像素、密度与状态栏高度（px）。 */
+    public static String getUiMetrics() {
+        Activity a = activity;
+        if (a == null) return "";
+        DisplayMetrics dm = a.getResources().getDisplayMetrics();
+        int statusBar = 0;
+        int id = a.getResources().getIdentifier("status_bar_height", "dimen", "android");
+        if (id > 0) statusBar = a.getResources().getDimensionPixelSize(id);
+        return dm.widthPixels + "," + dm.heightPixels + "," + dm.density + "," + statusBar;
     }
 
 }

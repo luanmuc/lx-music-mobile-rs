@@ -31,6 +31,7 @@ pub mod lang;
 pub mod plugins;
 pub mod setting_defs;
 pub mod ui_i18n;
+pub mod ui_model;
 pub mod ui_fonts;
 pub mod store;
 pub mod utils;
@@ -147,7 +148,7 @@ fn songlist_item_urls(items: &[Value]) -> Vec<String> {
         .collect()
 }
 
-fn row_artist_raw(music: &Value) -> String {
+pub(crate) fn row_artist_raw(music: &Value) -> String {
     match music.get("singer") {
         Some(Value::String(s)) => s.clone(),
         Some(Value::Array(items)) => items
@@ -2093,18 +2094,36 @@ fn push_play_queue(ui: &MainWindow, app: &AppController) {
 }
 
 fn push_license(ui: &MainWindow, app: &AppController) {
-    let (device, status, activated, _revoked) = app.license_summary();
-    ui.set_license_device_code(format!("=== {} ===", device).into());
+    let (device, status, status_hint, revoke_text, activated, revoked, has_payload) =
+        app.license_modal_state();
+    ui.set_license_device_code(device.into());
     ui.set_license_status_text(status.into());
+    ui.set_license_status_hint(status_hint.into());
+    ui.set_license_revoke_text(revoke_text.into());
     ui.set_license_activated(activated);
+    ui.set_license_status_revoked(revoked);
+    ui.set_license_has_payload(has_payload);
     ui.set_license_camera_denied(app.license_camera_denied);
-    ui.set_license_feedback(app.license_feedback.clone().into());
+    ui.set_license_busy(app.license_busy);
+    ui.set_license_error(app.license_error.clone().into());
+    ui.set_license_message(app.license_message.clone().into());
 }
 
 fn refresh_update_modal(ui: &MainWindow, app: &AppController) {
     let (view, _) = app.version_modal_view();
     ui.set_update_modal_title(view.title.into());
-    ui.set_update_modal_text(view.content.into());
+    ui.set_update_modal_latest(view.latest.into());
+    ui.set_update_modal_current(view.current.into());
+    ui.set_update_modal_desc(view.desc.into());
+    let history_rows: Vec<VersionHistoryRow> = view
+        .history
+        .iter()
+        .map(|item| VersionHistoryRow {
+            version: item.version.clone().into(),
+            desc: item.desc.clone().into(),
+        })
+        .collect();
+    ui.set_update_modal_history(ModelRc::new(VecModel::from(history_rows)));
     ui.set_update_modal_tip(view.tip.into());
     ui.set_update_modal_ignore_visible(view.ignore_visible);
     ui.set_update_modal_ignore_label(view.ignore_label.into());
@@ -3381,8 +3400,13 @@ fn apply_theme(ui: &MainWindow, app: &AppController) {
     let palette = app.theme_palette();
     let global = ui.global::<ThemeColors>();
     let parse = |value: &str, fallback: slint::Color| {
+        let trimmed = value.trim();
+        // 注意 rgba(...,0) 是合法的全透明主题色，不能按 alpha==0 判成解析失败。
+        if !(trimmed.starts_with("rgb(") || trimmed.starts_with("rgba(") || trimmed.starts_with('#')) {
+            return fallback;
+        }
         let parsed = crate::core::theme::parse_color(value);
-        if parsed.alpha() == 0 { fallback } else { parsed }
+        if parsed.alpha() == 0 && !trimmed.contains(", 0)") && !trimmed.contains(",0)") { fallback } else { parsed }
     };
     global.set_primary(parse(palette.primary, global.get_primary()));
     // 原版 PageContent：c-content-background 作根底色，内容层使用 c-main-background（带主题 alpha）。
@@ -3396,8 +3420,40 @@ fn apply_theme(ui: &MainWindow, app: &AppController) {
     global.set_border(parse(palette.border, global.get_border()));
     global.set_primary_soft(parse(palette.primary_soft, global.get_primary_soft()));
     global.set_danger(parse(palette.danger, global.get_danger()));
+    global.set_primary_light_100_alpha_100(parse(palette.primary_light_100_alpha_100, global.get_primary_light_100_alpha_100()));
+    global.set_primary_alpha_900(parse(palette.primary_alpha_900, global.get_primary_alpha_900()));
+    global.set_primary_alpha_800(parse(palette.primary_alpha_800, global.get_primary_alpha_800()));
+    global.set_primary_alpha_600(parse(palette.primary_alpha_600, global.get_primary_alpha_600()));
+    global.set_primary_alpha_100(parse(palette.primary_alpha_100, global.get_primary_alpha_100()));
+    global.set_button_background(parse(palette.button_background, global.get_button_background()));
+    global.set_button_font(parse(palette.button_font, global.get_button_font()));
+    global.set_border_background(parse(palette.border_background, global.get_border_background()));
+    global.set_primary_font_active(parse(palette.primary_font_active, global.get_primary_font_active()));
+    global.set_primary_alpha_300(parse(palette.primary_alpha_300, global.get_primary_alpha_300()));
+    global.set_primary_alpha_700(parse(palette.primary_alpha_700, global.get_primary_alpha_700()));
+    global.set_primary_light_100(parse(palette.primary_light_100, global.get_primary_light_100()));
+    global.set_primary_light_100_alpha_800(parse(palette.primary_light_100_alpha_800, global.get_primary_light_100_alpha_800()));
+    global.set_primary_light_200_alpha_900(parse(palette.primary_light_200_alpha_900, global.get_primary_light_200_alpha_900()));
+    global.set_primary_light_300_alpha_800(parse(palette.primary_light_300_alpha_800, global.get_primary_light_300_alpha_800()));
+    global.set_primary_light_400_alpha_200(parse(palette.primary_light_400_alpha_200, global.get_primary_light_400_alpha_200()));
+    global.set_primary_light_600_alpha_900(parse(palette.primary_light_600_alpha_900, global.get_primary_light_600_alpha_900()));
+    global.set_primary_light_700_alpha_500(parse(palette.primary_light_700_alpha_500, global.get_primary_light_700_alpha_500()));
+    global.set_primary_light_900_alpha_200(parse(palette.primary_light_900_alpha_200, global.get_primary_light_900_alpha_200()));
+    global.set_primary_light_1000(parse(palette.primary_light_1000, global.get_primary_light_1000()));
+    global.set_primary_dark_100_alpha_300(parse(palette.primary_dark_100_alpha_300, global.get_primary_dark_100_alpha_300()));
+    global.set_primary_dark_100_alpha_500(parse(palette.primary_dark_100_500, global.get_primary_dark_100_alpha_500()));
+    global.set_primary_dark_100_alpha_600(parse(palette.primary_dark_100_600, global.get_primary_dark_100_alpha_600()));
+    global.set_font_500(parse(palette.font_500, global.get_font_500()));
+    global.set_font_300(parse(palette.font_300, global.get_font_300()));
     global.set_font_scale(app.common.state.font_size as f32);
     global.set_is_dark(palette.is_dark);
+    ui.set_home_drawer_left(
+        app.setting
+            .get("common.drawerLayoutPosition")
+            .and_then(Value::as_str)
+            .unwrap_or("left")
+            == "left",
+    );
     let font_shadow = setting_bool_val(app, "theme.fontShadow", false);
     let primary_color = parse(palette.primary, global.get_primary());
     global.set_font_shadow_color(slint::Color::from_argb_u8(51, primary_color.red(), primary_color.green(), primary_color.blue()));
@@ -3754,12 +3810,27 @@ fn finish_notification_permission_gate(
     push_status(ui, app);
 }
 
+/// B27 Title.tsx / getPlayQualityLabel（实现已抽到 ui_model::player_bar）。
+fn player_bar_title(app: &AppController, music: &Value) -> String {
+    crate::ui_model::player_bar::title(
+        app.setting.get("download.fileName").and_then(Value::as_str),
+        music,
+    )
+}
+
+fn play_quality_label(quality: &str, low_bitrate: bool, low_bitrate_label: &str) -> String {
+    crate::ui_model::player_bar::quality_label(quality, low_bitrate, low_bitrate_label)
+}
+
 fn apply_playback_started(ui: &MainWindow, app: &mut AppController) {
     if let Some(music) = app.current_music.clone() {
-        ui.set_track_title(row_title(&music).into());
+        ui.set_track_title(player_bar_title(app, &music).into());
         ui.set_track_artist(row_artist(&music).into());
         ui.set_duration_text(format_time(interval_to_ms(music.get("interval")) as f64).into());
     }
+    let low_label = app.i18n_text("quality_low_bitrate");
+    ui.set_player_quality_label(play_quality_label(&app.current_quality, app.current_low_bitrate, &low_label).into());
+    ui.set_player_bar_status(if app.loading_url { app.player_status_text.clone() } else { String::new() }.into());
     ui.set_track_pic(slint::Image::default());
     ui.set_is_playing(true);
     ui.set_mylist_play_index(app.mylist_play_index());
@@ -3784,6 +3855,22 @@ pub fn run_ui() -> Result<(), slint::PlatformError> {
         }
     };
     crate::core::startup_diag::trace("run_ui", "MainWindow ready");
+    // B27 pixelRatio.ts：原版所有 scaleSizeW/H 由屏幕物理像素与 density 推出基础缩放，
+    // 再乘 common.fontSize 得到最终 dp；状态栏高度优先取 Slint safe-area-insets，JNI 作兜底。
+    let (base_scale, status_bar_dp) = crate::plugins::permissions::ui_metrics()
+        .map(|(w, h, density, status_px)| {
+            let (sw, sh) = if w <= h { (w, h) } else { (h, w) };
+            let scale = (sw / 375.0).min(sh / 667.0).min(3.1);
+            let base = if density > 0.0 && scale > 0.0 { scale / density } else { 1.0 };
+            let status = if density > 0.0 { status_px / density } else { 0.0 };
+            (base as f32, status as f32)
+        })
+        .unwrap_or((1.0, 0.0));
+    {
+        let globals = ui.global::<ThemeColors>();
+        globals.set_base_scale(base_scale);
+        globals.set_status_bar_height_dp(status_bar_dp);
+    }
     let Some(storage) = app_storage().cloned() else {
         crate::core::startup_diag::record_fatal("run_ui", "storage not initialized");
         ui.set_status_text("存储尚未初始化".into());
@@ -7480,7 +7567,8 @@ pub fn run_ui() -> Result<(), slint::PlatformError> {
             if action.as_str() == "about_license" {
                 ui.set_license_input("".into());
                 app.license_camera_denied = false;
-                app.license_feedback.clear();
+                app.license_error.clear();
+            app.license_message.clear();
                 push_license(&ui, &app);
                 ui.set_license_modal_open(true);
             }
@@ -8091,7 +8179,8 @@ pub fn run_ui() -> Result<(), slint::PlatformError> {
             if !activated {
                 ui.set_license_input("".into());
                 app.license_camera_denied = false;
-                app.license_feedback.clear();
+                app.license_error.clear();
+            app.license_message.clear();
                 push_license(&ui, &app);
                 ui.set_license_modal_open(true);
             } else {
@@ -8141,10 +8230,32 @@ pub fn run_ui() -> Result<(), slint::PlatformError> {
             app.perform_setting_action("about_license");
             ui.set_license_input("".into());
             app.license_camera_denied = false;
-            app.license_feedback.clear();
+            app.license_busy = false;
+            app.license_error.clear();
+            app.license_message.clear();
             push_license(&ui, &app);
             ui.set_license_modal_open(true);
             push_status(&ui, &app);
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let controller = controller.clone();
+        ui.on_license_copy_device(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let mut app = controller.borrow_mut();
+            let (device, _status, _activated, _revoked) = app.license_summary();
+            if device.is_empty() {
+                app.license_error = "设备码还在读取中，请稍后再试".into();
+                app.license_message.clear();
+            } else if crate::plugins::permissions::copy_text(&device) {
+                app.license_error.clear();
+                app.license_message = "设备码已复制，发给发布者换激活码".into();
+            } else {
+                app.license_error = "复制失败，请长按设备码手动复制".into();
+                app.license_message.clear();
+            }
+            push_license(&ui, &app);
         });
     }
     {
@@ -8172,20 +8283,27 @@ pub fn run_ui() -> Result<(), slint::PlatformError> {
             let mut app = controller.borrow_mut();
             let input = ui.get_license_input().to_string();
             app.license_camera_denied = false;
-            if input.trim().is_empty() {
-                app.status_text = "请先粘贴激活码".into();
-                app.license_feedback = app.status_text.clone();
+            let normalized = crate::core::license::normalize_license_scan_text(&input);
+            if normalized.is_empty() {
+                app.status_text = "先把激活码整段粘进来".into();
+                app.license_error = app.status_text.clone();
+                app.license_message.clear();
+                push_license(&ui, &app);
+            } else if !crate::core::license::is_license_code_text(&normalized) {
+                app.status_text = "激活码格式不对（应为完整的 LXLIC1.xxxxx.yyyyy）".into();
+                app.license_error = app.status_text.clone();
+                app.license_message.clear();
                 push_license(&ui, &app);
             } else {
                 let mut activated_now = false;
-                match app.activate_license_text(&input) {
+                match app.activate_license_text(&normalized) {
                     Ok(()) => {
-                        app.status_text = "激活成功".into();
-                        app.license_feedback = "激活成功".into();
+                        app.status_text = "激活成功，正在加载音源…".into();
+                        app.license_message = app.status_text.clone();
                         activated_now = true;
                     }
                     Err(err) => {
-                        app.license_feedback = err.clone();
+                        app.license_error = err.clone();
                         app.status_text = err;
                     }
                 }
@@ -8206,12 +8324,15 @@ pub fn run_ui() -> Result<(), slint::PlatformError> {
             let Some(ui) = weak.upgrade() else { return };
             let mut app = controller.borrow_mut();
             app.license_camera_denied = false;
-            app.license_feedback.clear();
+            app.license_error.clear();
+            app.license_message.clear();
             if plugins::permissions::start_qr_scan() {
+                app.license_busy = true;
                 app.status_text = "请扫描激活码二维码…".into();
             } else {
+                app.license_busy = false;
                 app.status_text = "当前平台不支持扫码，请继续粘贴激活码".into();
-                app.license_feedback = "当前平台不支持扫码，请继续粘贴激活码".into();
+                app.license_error = app.status_text.clone();
             }
             push_license(&ui, &app);
             push_status(&ui, &app);
@@ -8241,8 +8362,15 @@ pub fn run_ui() -> Result<(), slint::PlatformError> {
             let Some(ui) = weak.upgrade() else { return };
             let mut app = controller.borrow_mut();
             match app.deactivate_license() {
-                Ok(()) => app.status_text = "已退出授权".into(),
-                Err(err) => app.status_text = err,
+                Ok(()) => {
+                    app.status_text = "本机授权已清除（音源要重启 App 后才会断开）".into();
+                    app.license_error.clear();
+                    app.license_message = app.status_text.clone();
+                }
+                Err(err) => {
+                    app.license_error = err.clone();
+                    app.status_text = err;
+                }
             }
             push_license(&ui, &app);
             let cat = current_setting_category.borrow().clone();
@@ -8722,22 +8850,23 @@ pub fn run_ui() -> Result<(), slint::PlatformError> {
             // 扫码结果轮询（相机 Activity 返回后自动填入并激活）
             if let Some(scan_result) = plugins::permissions::poll_qr_scan() {
                 let mut app = controller.borrow_mut();
+                app.license_busy = false;
                 match scan_result {
                     Ok(raw) => {
                         app.license_camera_denied = false;
                         let text = crate::core::license::normalize_license_scan_text(&raw);
                         if !crate::core::license::is_license_code_text(&text) {
                             app.status_text = "扫到的不是激活码二维码（内容应以 LXLIC1. 开头）".into();
-                            app.license_feedback = app.status_text.clone();
+                            app.license_error = app.status_text.clone();
                         } else {
                             ui.set_license_input(text.clone().into());
                             match app.activate_license_text(&text) {
                                 Ok(()) => {
-                                    app.status_text = "激活成功".into();
-                                    app.license_feedback = "激活成功".into();
+                                    app.status_text = "激活成功，正在加载音源…".into();
+                                    app.license_message = app.status_text.clone();
                                 }
                                 Err(err) => {
-                                    app.license_feedback = err.clone();
+                                    app.license_error = err.clone();
                                     app.status_text = err;
                                 }
                             }
@@ -8752,22 +8881,22 @@ pub fn run_ui() -> Result<(), slint::PlatformError> {
                     Err(code) if code == "CANCEL" => {
                         app.status_text = "已取消扫码".into();
                         app.license_camera_denied = false;
-                        app.license_feedback = "已取消扫码".into();
+                        app.license_message = "已取消扫码".into();
                     }
                     Err(code) if code == "PERMISSION_DENIED" => {
                         app.status_text = "没有相机权限，无法扫码；可点下方按钮去系统设置授权相机，或直接粘贴激活码".into();
                         app.license_camera_denied = true;
-                        app.license_feedback = "没有相机权限，无法扫码；可点下方按钮去系统设置授权相机，或直接粘贴激活码".into();
+                        app.license_error = app.status_text.clone();
                     }
                     Err(code) if code == "UNSUPPORTED" => {
                         app.status_text = "当前平台不支持扫码，请继续粘贴激活码".into();
                         app.license_camera_denied = false;
-                        app.license_feedback = "当前平台不支持扫码，请继续粘贴激活码".into();
+                        app.license_error = app.status_text.clone();
                     }
                     Err(_) => {
                         app.status_text = "扫码失败，请重试或直接粘贴激活码".into();
                         app.license_camera_denied = false;
-                        app.license_feedback = "扫码失败，请重试或直接粘贴激活码".into();
+                        app.license_error = app.status_text.clone();
                     }
                 }
                 push_license(&ui, &app);
@@ -9455,8 +9584,11 @@ pub fn run_ui() -> Result<(), slint::PlatformError> {
                                     ui.set_track_pic(slint::Image::default());
                                 }
                                 apply_theme(&ui, &app);
-                                ui.set_track_title(row_title(&music_info).into());
+                                ui.set_track_title(player_bar_title(&app, &music_info).into());
                                 ui.set_track_artist(row_artist(&music_info).into());
+                                let low_label = app.i18n_text("quality_low_bitrate");
+                                ui.set_player_quality_label(play_quality_label(&app.current_quality, app.current_low_bitrate, &low_label).into());
+                                ui.set_player_bar_status("".into());
                                 let locale = app.current_i18n().locale;
                                 ui.set_quality_text(
                                     crate::ui_i18n::custom_text(&locale, "c_quality_source")
@@ -9482,6 +9614,7 @@ pub fn run_ui() -> Result<(), slint::PlatformError> {
                                 // 对应 withTrackChangeFade 的 finally：取链/播放失败也必须恢复音量。
                                 app.finish_track_switch_fade_in();
                                 ui.set_is_playing(false);
+                                ui.set_player_bar_status(app.player_status_text.clone().into());
                                 ui.set_lyric_line(app.i18n_text("toast_play_failed").into());
                             }
                             push_status(&ui, &app);
@@ -9955,6 +10088,7 @@ pub fn run_ui() -> Result<(), slint::PlatformError> {
                         ui.set_lyric_prev(prev.into());
                         ui.set_lyric_line(cur.clone().into());
                         ui.set_lyric_next(next.into());
+                        ui.set_player_bar_status(if is_playing { cur.clone() } else { app.player_status_text.clone() }.into());
                         if ui.get_lyric_row_count() != app.lyric_lines.len() as i32
                             || ui.get_lyric_active_index() != app.lyric_index as i32
                         {

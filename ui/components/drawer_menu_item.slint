@@ -1,0 +1,45 @@
+import { ThemeColors } from "../theme.slint";
+import { AppText } from "app_text.slint";
+
+export component DrawerMenuItem inherits Rectangle {
+    in property <string> glyph;
+    in property <string> title;
+    in property <bool> active: false;
+    in property <color> icon-color: ThemeColors.muted;
+    in property <color> text-color: ThemeColors.text;
+    callback clicked();
+    property <float> bs: ThemeColors.base-scale;
+    property <float> fs: ThemeColors.font-scale;
+    property <length> pad-l: Math.floor(25 * bs) * fs * 1px;
+    property <length> pad-r: Math.floor(25 * bs) * fs * 1px;
+    property <length> icon-w: Math.floor(24 * bs) * fs * 1px;
+    height: 38px * fs;
+    background: transparent;
+    AppText {
+        x: root.pad-l;
+        y: 0;
+        width: root.icon-w;
+        height: parent.height;
+        text: root.glyph;
+        font-family: "icomoon";
+        font-size: Math.floor(20 * bs) * fs * 1px;
+        color: root.icon-color;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    AppText {
+        x: root.pad-l + root.icon-w + Math.floor(20 * bs) * fs * 1px;
+        y: 0;
+        width: parent.width - self.x - root.pad-r;
+        height: parent.height;
+        text: root.title;
+        font-size: 15px * fs;
+        color: root.text-color;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    TouchArea {
+        enabled: !root.active;
+        clicked => { root.clicked(); }
+    }
+}

@@ -67,6 +67,19 @@ ui（Slint 线程）──命令──▶ application（应用服务/编排，�
 - 状态变化由 application 产生 `UiPatch`/快照，集中刷新 Slint 属性，不再让每个回调自己记得刷新哪些字段；
 - 不在 UI 回调中执行网络、QuickJS 初始化、文件扫描等长阻塞操作。
 
+### 2.3.1 UI 必须按原版组件树拆 Slint 组件（第八十七批纠偏）
+
+“按源码重写”指的是行为、默认值、文案、尺寸公式逐条对齐 B27，**不是**把 B27 的 316 个 TSX/组件合并成一个 `ui/main.slint` 再手拼布局。rs.3 真机与 B27 像两个 App 的直接原因就是旧实现把 React 组件树压平成单个 7.8k 行文件：底部 5-tab 导航、平铺播放条都是原版不存在的臆造，Header/Drawer/PlayerBar 的尺寸也没有走 `scaleSizeW/H`。
+
+目标 UI 架构与 B27 一一对应：
+
+- `ui/theme.slint`：只放 `ThemeColors`（themes.ts / buildActiveThemeColors 的语义 token 与 `base-scale`/`font-scale`）；
+- `ui/components/<snake_case>.slint`：每个原版组件一个文件（如 `player/PlayerBar/index.tsx` → `home_player_bar.slint`，`DrawerNav.tsx` → `drawer_menu_item.slint`），只声明 props/callbacks 与展示，不读全局控制器；
+- `ui/main.slint`：只做页面装配（MainWindow + 路由/弹窗可见性 + 回调接线），不再新写与 TSX 无对应关系的视觉组件；
+- `src/ui_model/*`：把状态转成界面文案/数值的纯函数（如 `player_bar::title/quality_label`），可单测；`src/lib.rs` 只负责把投影写入 Slint 属性。
+
+已落地的第一批拆分：`ui/theme.slint`、`ui/components/{app_text,search_type_tab,history_chip,drawer_menu_item,home_player_bar}.slint`，`ui/main.slint` 通过 `import`/`export … from` 装配。后续每批改页面先读 B27 TSX，再按同一路径建组件文件，禁止继续往 `main.slint` 里塞无来源的近似布局。
+
 ### 2.4 `platform`：平台端口 + 薄适配器
 
 - 定义 trait：`PlayerPort`、`PermissionPort`、`DesktopLyricPort`、`ClipboardPort`、`StoragePort` 等；
@@ -99,7 +112,8 @@ ui（Slint 线程）──命令──▶ application（应用服务/编排，�
 - **阶段 0（本批，已完成）**：NDK r30 工具链修复 + 原生符号审计脚本 + Android logcat 日志 + 启动/panic/Java 崩溃文件诊断 + `PermissionBridge.init` 主线程投递。
 - **阶段 1**：把 `android_main` / JNI 初始化从 `lib.rs` 抽成 `bootstrap`/`platform` 模块，合并三个插件各自重复的 `JavaVM`/`loadClass` 代码，保留现有行为与返回值。
 - **阶段 2**：按领域拆 `AppController`，先拆设置/列表/搜索/下载等低耦合服务，保留聚合门面与现有测试。
-- **阶段 3**：收口 UI 刷新为快照/事件驱动，减少 `lib.rs` 手写 `push_*` 同步；降低 `RefCell` 重入风险。
+- **阶段 3（进行中）**：① UI 组件化：第八十七批已拆出 theme + AppText/SearchTypeTab/HistoryChip/DrawerMenuItem/HomePlayerBar，后续按 B27 页面逐个拆 `ui/components/*.slint`；② 视图投影抽到 `src/ui_model/*`（已落 `player_bar`）；③ 逐步把 `lib.rs` 的 `push_*` 改为由状态快照/事件统一刷新，减少手写 setter 与 `RefCell` 重入风险。
+- **阶段 2 说明**：`AppController` 仍保留 248 个字段的聚合门面，不在 UI 纠偏期间大爆炸拆分；新逻辑先进 `core/*` / `ui_model/*`，按领域逐块迁出。
 - **阶段 4**：启动期耗时分析，必要时把非首屏必需初始化继续移到后台 worker，先保证首帧稳定，再谈性能。
 
 原则：以上都是**渐进收口**，不做大爆炸重写；每批必须保持桌面 `cargo check --lib` 0 warning、`cargo test --lib -q` 全通过，并继续以 B27 只读基线为唯一行为蓝本。

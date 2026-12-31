@@ -465,7 +465,9 @@ pub struct AppController {
     pub pending_health_probe_outcome: String,
     pub pending_health_probe_all: bool,
     pub license_camera_denied: bool,
-    pub license_feedback: String,
+    pub license_busy: bool,
+    pub license_error: String,
+    pub license_message: String,
     /// 自定义源在线导入弹窗状态（对应 ScriptImportOnline）。
     pub source_online_open: bool,
     pub source_online_url: String,
@@ -688,6 +690,8 @@ pub struct AppController {
     /// 歌词内容代数：每次换歌清空/加载歌词递增，供 UI 拖动进度线状态重置。
     pub lyric_generation: u64,
     pub status_text: String,
+    /// PlayerBar 的 Status 文案（原版 player store statusText；不与其他 Toast 混用）。
+    pub player_status_text: String,
     pub loading_url: bool,
     /// 首次播放权限提醒（对应原版 handlePlay 首次初始化前的通知/电池优化提醒）。
     pub permission_prompt_kind: Option<PermissionPromptKind>,
@@ -928,7 +932,9 @@ impl AppController {
             pending_health_probe_outcome: String::new(),
             pending_health_probe_all: false,
             license_camera_denied: false,
-            license_feedback: String::new(),
+            license_busy: false,
+            license_error: String::new(),
+            license_message: String::new(),
             log_modal_open: false,
             source_online_open: false,
             source_online_url: String::new(),
@@ -1112,6 +1118,7 @@ impl AppController {
             lyric_index: 0,
             lyric_generation: 0,
             status_text: String::new(),
+            player_status_text: String::new(),
             loading_url: false,
             permission_prompt_kind: None,
             permission_prompt_title: String::new(),
@@ -5208,6 +5215,7 @@ impl AppController {
         self.lyric_generation = self.lyric_generation.wrapping_add(1);
         self.loading_url = true;
         self.status_text = self.custom_text("c_loading_play_url");
+        self.player_status_text = self.status_text.clone();
         let restore = self.pending_restore_progress.take();
         let (time, max_time) = restore.unwrap_or((0.0, 0.0));
         if restore.is_some() {
@@ -5273,6 +5281,7 @@ impl AppController {
         self.play_seq = self.play_seq.wrapping_add(1);
         self.loading_url = true;
         self.status_text = self.custom_text("c_loading_play_url");
+        self.player_status_text = self.status_text.clone();
         Some(PlayRequest {
             seq: self.play_seq,
             music_info: music,
@@ -5488,6 +5497,7 @@ impl AppController {
             }
         }
         self.status_text.clear();
+        self.player_status_text.clear();
     }
 
     pub fn on_playback_failure(&mut self, seq: u64, message: &str) {
@@ -5496,6 +5506,7 @@ impl AppController {
         }
         self.loading_url = false;
         self.status_text = self.custom_text("c_play_failed_message").replace("{message}", message);
+        self.player_status_text = self.status_text.clone();
     }
 
     /// 对应原版 `updateRemoteLyric(lrc?)`：更新 `lastLyric` 并按通知栏/蓝牙歌词开关刷新原生标题/歌手/专辑。
@@ -8476,6 +8487,75 @@ pub fn license_service(&self) -> crate::core::license::LicenseService {
     crate::core::license::LicenseService::new(
         self.data.storage.clone(),
         std::sync::Arc::new(crate::plugins::permissions::PlatformDeviceIdentity),
+    )
+}
+
+/// 离线授权弹窗（原版 LicenseModal）所需的完整展示字段：
+/// (设备码, 状态文本, 授权 ID 提示, 吊销清单文本, 已激活, 已吊销, 是否有授权载荷)
+pub fn license_modal_state(&self) -> (String, String, String, String, bool, bool, bool) {
+    let st = match self.license_service().get_license_status() {
+        Ok(st) => st,
+        Err(_) => {
+            return (
+                String::new(),
+                "读取中…".to_string(),
+                String::new(),
+                "尚未拉取过（离线不影响使用）".to_string(),
+                false,
+                false,
+                false,
+            );
+        }
+    };
+    let device = crate::core::license::format_device_code_for_show(&st.device_code);
+    let expires_text = match &st.payload {
+        Some(payload) if payload.exp != 0 => {
+            let date = chrono::TimeZone::timestamp_opt(&chrono::Local, payload.exp, 0)
+                .single()
+                .map(|d| d.format("%Y/%-m/%-d").to_string())
+                .unwrap_or_else(|| payload.exp.to_string());
+            format!("有效期至 {date}")
+        }
+        Some(_) => "永久有效".to_string(),
+        None => String::new(),
+    };
+    let (status_text, revoked) = if st.revoked {
+        ("已被吊销（发布者撤销了这台设备的授权）".to_string(), true)
+    } else if st.activated {
+        (format!("已激活 · {expires_text}"), false)
+    } else {
+        ("未激活（音源不可用）".to_string(), false)
+    };
+    let status_hint = st
+        .payload
+        .as_ref()
+        .map(|payload| {
+            let mut text = format!("授权 ID：{}", payload.id);
+            if let Some(note) = payload.note.as_deref().filter(|note| !note.is_empty()) {
+                text.push_str(" · ");
+                text.push_str(note);
+            }
+            text
+        })
+        .unwrap_or_default();
+    let revoke_text = if st.revoke_seq < 0 {
+        "尚未拉取过（离线不影响使用）".to_string()
+    } else {
+        let time = chrono::TimeZone::timestamp_millis_opt(&chrono::Local, st.revoke_updated_at)
+            .single()
+            .map(|d| d.format("%Y/%-m/%-d %H:%M:%S").to_string())
+            .unwrap_or_else(|| "-".to_string());
+        format!("{time} · seq {}", st.revoke_seq)
+    };
+    let has_payload = st.payload.is_some();
+    (
+        device,
+        status_text,
+        status_hint,
+        revoke_text,
+        st.activated,
+        revoked,
+        has_payload,
     )
 }
 

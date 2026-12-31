@@ -412,6 +412,14 @@ mod imp {
         .unwrap_or(false)
     }
 
+    /// 返回 Android DisplayMetrics（物理宽、高、density、statusBarPx），供 B27 pixelRatio 缩放使用。
+    pub fn ui_metrics() -> Option<(f64, f64, f64, f64)> {
+        let raw = with_class(|env, class| call_optional_string(env, class, "getUiMetrics")).flatten()?;
+        let parts: Vec<f64> = raw.split(',').filter_map(|p| p.trim().parse::<f64>().ok()).collect();
+        if parts.len() < 4 { return None; }
+        Some((parts[0], parts[1], parts[2], parts[3]))
+    }
+
     pub fn open_file(path: &str) -> bool {
         with_class(|env, class| {
             let path = env.new_string(path)?;
@@ -641,6 +649,7 @@ mod imp {
     pub fn open_unknown_app_sources_settings() -> bool { false }
     pub fn install_apk(_: &str) -> bool { false }
     pub fn consume_activity_resumed() -> bool { false }
+    pub fn ui_metrics() -> Option<(f64, f64, f64, f64)> { None }
 }
 
 #[cfg(target_os = "android")]
@@ -657,7 +666,7 @@ pub use imp::{
     request_legacy_storage_permission, external_storage_roots,
     public_download_dir, supported_abis, can_request_package_installs,
     open_unknown_app_sources_settings, install_apk, consume_activity_resumed,
-    app_cache_size, clear_app_cache,
+    app_cache_size, clear_app_cache, ui_metrics,
 };
 
 /// 原版 `getAndroidId()` + `getAppSignatureSha256()` 的平台设备身份提供者。

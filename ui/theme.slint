@@ -1,0 +1,54 @@
+// 原版 B27 themes.ts / buildActiveThemeColors 的 Slint 语义颜色与缩放量。
+export global ThemeColors {
+    // 默认值与 green 主题的 buildActiveThemeColors 结果一致（启动后 apply_theme 会按当前主题覆盖）。
+    in-out property <color> primary: #4daf7c;
+    in-out property <color> background: #ffffff;
+    in-out property <color> surface: #ffffff;
+    in-out property <color> surface-alt: #b6dec94d;
+    in-out property <color> text: #424242;
+    in-out property <color> muted: #9b9b9b;
+    in-out property <color> border: #71bf964d;
+    in-out property <color> primary-soft: #b6dec94d;
+    in-out property <color> danger: #e64a4a;
+    in-out property <float> font-scale: 1.0;
+    in-out property <bool> is-dark: false;
+    in-out property <color> content-background: #ffffff;
+    in-out property <bool> font-shadow: false;
+    in-out property <color> font-shadow-color: #4daf7c;
+    in-out property <image> theme-bg;
+    in-out property <image> dynamic-bg;
+    in-out property <color> theme-bg-base: #ffffff;
+    in-out property <float> theme-bg-opacity: 0.0;
+    // 原版 buildActiveThemeColors 语义 token（ModalContent / LicenseModal / VersionModal 等按名使用）
+    in-out property <color> primary-light-100-alpha-100: #71bf96e6;
+    in-out property <color> primary-alpha-900: #4daf7c1a;
+    in-out property <color> primary-alpha-800: #4daf7c33;
+    in-out property <color> primary-alpha-600: #4daf7c66;
+    in-out property <color> primary-alpha-100: #4daf7ce6;
+    in-out property <color> button-background: #b6dec94d;
+    in-out property <color> button-font: #4daf7ce6;
+    in-out property <color> border-background: #71bf964d;
+    in-out property <color> primary-font-active: #459e70cc;
+    // B27 PlayerBar/DrawerNav/Search 用到的其余 buildActiveThemeColors 语义 token。
+    in-out property <color> primary-alpha-300: #4daf7cb3;
+    in-out property <color> primary-alpha-700: #4daf7c4d;
+    in-out property <color> primary-light-100: #71bf96ff;
+    in-out property <color> primary-light-100-alpha-800: #71bf9633;
+    in-out property <color> primary-light-200-alpha-900: #8dccab1a;
+    in-out property <color> primary-light-300-alpha-800: #a4d6bc33;
+    in-out property <color> primary-light-400-alpha-200: #b6dec9cc;
+    in-out property <color> primary-light-600-alpha-900: #d1eadd1a;
+    in-out property <color> primary-light-700-alpha-500: #daeee480;
+    in-out property <color> primary-light-900-alpha-200: #e7f4edcc;
+    in-out property <color> primary-light-1000: #ffffffff;
+    in-out property <color> primary-dark-100-alpha-300: #459e70b3;
+    in-out property <color> primary-dark-100-alpha-500: #459e7080;
+    in-out property <color> primary-dark-100-alpha-600: #459e7066;
+    in-out property <color> font-500: #909090ff;
+    in-out property <color> font-300: #bcbcbcff;
+    // B27 pixelRatio 缩放：base-scale = min(screenPxW/375, screenPxH/667, 3.1) / density；
+    // 原版 scaleSizeW/H(v) = floor(v * base-scale) * global.lx.fontSize。font-scale 复用 common.fontSize。
+    in-out property <float> base-scale: 1.0;
+    out property <float> layout-scale: base-scale * font-scale;
+    in-out property <float> status-bar-height-dp: 0.0;
+}

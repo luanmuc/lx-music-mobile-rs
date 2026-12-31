@@ -222,9 +222,17 @@ pub fn pick_best_official_version(results: Vec<String>) -> Option<String> {
 
 /// 版本更新弹窗展示模型（对应原版 `navigation/components/VersionModal.tsx`）。
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VersionHistoryItem {
+    pub version: String,
+    pub desc: String,
+}
+
 pub struct VersionModalView {
     pub title: String,
-    pub content: String,
+    pub latest: String,
+    pub current: String,
+    pub desc: String,
+    pub history: Vec<VersionHistoryItem>,
     pub tip: String,
     pub ignore_visible: bool,
     pub ignore_label: String,
@@ -262,30 +270,28 @@ pub fn build_version_modal_view(
         .and_then(|v| v.get("version"))
         .and_then(Value::as_str)
         .unwrap_or("");
-    let mut content = format!("最新版本：{version}\n当前版本：{current_version}");
-    if let Some(desc) = new_version.and_then(|v| v.get("desc")).and_then(Value::as_str) {
-        if !desc.trim().is_empty() {
-            content.push_str("\n\n更新说明：\n");
-            content.push_str(desc.trim());
-        }
-    }
-    if let Some(history) = new_version.and_then(|v| v.get("history")).and_then(Value::as_array) {
-        let newer: Vec<&Value> = history
-            .iter()
-            .filter(|item| {
-                let ver = item.get("version").and_then(Value::as_str).unwrap_or("");
-                compare_ver_with_build(current_version, ver) < 0
-            })
-            .collect();
-        if !newer.is_empty() {
-            content.push_str("\n\n历史版本：");
-            for item in newer {
-                let v = item.get("version").and_then(Value::as_str).unwrap_or("");
-                let d = item.get("desc").and_then(Value::as_str).unwrap_or("");
-                content.push_str(&format!("\nv{v}\n{d}"));
-            }
-        }
-    }
+    let desc = new_version
+        .and_then(|v| v.get("desc"))
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let history: Vec<VersionHistoryItem> = new_version
+        .and_then(|v| v.get("history"))
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter(|item| {
+                    let ver = item.get("version").and_then(Value::as_str).unwrap_or("");
+                    compare_ver_with_build(current_version, ver) < 0
+                })
+                .map(|item| VersionHistoryItem {
+                    version: item.get("version").and_then(Value::as_str).unwrap_or("").to_string(),
+                    desc: item.get("desc").and_then(Value::as_str).unwrap_or("").to_string(),
+                })
+                .collect()
+        })
+        .unwrap_or_default();
 
     let mut title = "🌟 发现新版本 🌟";
     let mut tip = String::new();
@@ -356,7 +362,10 @@ pub fn build_version_modal_view(
     (
         VersionModalView {
             title: title.to_string(),
-            content,
+            latest: version.to_string(),
+            current: current_version.to_string(),
+            desc,
+            history,
             tip,
             ignore_visible,
             ignore_label: ignore_label.to_string(),
@@ -509,10 +518,16 @@ mod tests {
         assert_eq!(v.close_label, "关闭");
         assert_eq!(v.ignore_label, "忽略");
         assert_eq!(act, VersionConfirmAction::Download);
-        assert!(v.content.contains("最新版本：1.9.4-b28"));
-        assert!(v.content.contains("更新说明：\n- 新增更新弹窗"));
-        assert!(v.content.contains("历史版本：\nv1.9.4-b28\nsame\nv1.9.4-b29\nnewer"));
-        assert!(!v.content.contains("v1.9.4-b27\nold"));
+        assert_eq!(v.latest, "1.9.4-b28");
+        assert_eq!(v.current, "1.9.4-b27");
+        assert_eq!(v.desc, "- 新增更新弹窗");
+        assert_eq!(
+            v.history,
+            vec![
+                VersionHistoryItem { version: "1.9.4-b28".into(), desc: "same".into() },
+                VersionHistoryItem { version: "1.9.4-b29".into(), desc: "newer".into() },
+            ]
+        );
         let (v, _) = build_version_modal_view(false, false, "idle", Some(&info), "1.9.4-b27", Some("1.9.4-b28"), 0, 0);
         assert_eq!(v.ignore_label, "取消忽略");
         let (v, act) = build_version_modal_view(false, false, "downloading", Some(&info), "1.9.4-b27", None, 512, 1024);
