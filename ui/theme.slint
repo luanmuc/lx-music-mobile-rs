@@ -46,9 +46,23 @@ export global ThemeColors {
     in-out property <color> primary-dark-100-alpha-600: #459e7066;
     in-out property <color> font-500: #909090ff;
     in-out property <color> font-300: #bcbcbcff;
+    in-out property <color> font-label: #9b9b9bff;
+    in-out property <color> font-250: #c8c8c8ff;
+    in-out property <color> font-350: #b1b1b1ff;
+    in-out property <color> primary-background-hover: #a4d6bc33;
+    in-out property <color> badge-primary: #4daf7cff;
+    in-out property <color> badge-secondary: #4baed5ff;
+    in-out property <color> badge-tertiary: #e7aa36ff;
     // B27 pixelRatio 缩放：base-scale = min(screenPxW/375, screenPxH/667, 3.1) / density；
     // 原版 scaleSizeW/H(v) = floor(v * base-scale) * global.lx.fontSize。font-scale 复用 common.fontSize。
     in-out property <float> base-scale: 1.0;
     out property <float> layout-scale: base-scale * font-scale;
+    // 原版 scaleSizeW/H(v) = floor(v * base-scale) * font-size 用户缩放。
+    public pure function sw(v: float, base: float, fs: float) -> length {
+        return Math.floor(v * base) * fs * 1px;
+    }
+    public pure function sh(v: float, base: float, fs: float) -> length {
+        return Math.floor(v * base) * fs * 1px;
+    }
     in-out property <float> status-bar-height-dp: 0.0;
 }

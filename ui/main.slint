@@ -11,6 +11,9 @@ import { SearchTypeTab } from "components/search_type_tab.slint";
 import { HistoryChip } from "components/history_chip.slint";
 import { DrawerMenuItem } from "components/drawer_menu_item.slint";
 import { HomePlayerBar } from "components/home_player_bar.slint";
+import { SongRow } from "types.slint";
+import { OnlineSongRow } from "components/online_song_row.slint";
+import { SonglistGrid } from "components/songlist_grid.slint";
 // 原版 B27 `src/resources/fonts/icomoon.ttf`（含 selection.json 清单），
 // 编译期嵌入并按原版图标码点渲染，替换此前的 Unicode 占位符。
 import "../assets/fonts/icomoon.ttf";
@@ -19,19 +22,6 @@ struct MenuEntry {
     id: int,
     title: string,
     glyph: string,
-}
-
-struct SongRow {
-    cover: image,
-    title: string,
-    artist: string,
-    duration: string,
-    source: string,
-    source_label: string,
-    album: string,
-    quality: string,
-    selected: bool,
-    idx: int,
 }
 
 export struct ChipItem {
@@ -410,207 +400,6 @@ component LeaderboardDrawerItem inherits Rectangle {
     }
 }
 
-component OnlineSongRow inherits Rectangle {
-    in property <SongRow> song;
-    in property <int> index;
-    in property <bool> show-album: false;
-    in property <bool> show-interval: true;
-    in property <bool> show-source: false;
-    in property <bool> can-pull: false;
-    in property <bool> refreshing: false;
-    callback clicked();
-    callback long-pressed();
-    callback more();
-    callback refresh();
-    callback pull-distance(length);
-
-    property <bool> pull-start: false;
-    property <bool> pull-moved: false;
-    property <bool> pull-suppress: false;
-    property <length> pull-accum: 0px;
-    property <bool> pressing: false;
-    property <bool> long-fired: false;
-
-    height: 56px;
-    background: root.song.selected ? ThemeColors.primary-soft : ThemeColors.background;
-
-    HorizontalLayout {
-        spacing: 0px;
-        Rectangle {
-            horizontal-stretch: 1;
-            height: 56px;
-            clip: true;
-            HorizontalLayout {
-                padding-left: 0px;
-                padding-right: 6px;
-                spacing: 0px;
-                AppText {
-                    width: 38px;
-                    height: parent.height;
-                    text: "" + (root.index + 1);
-                    font-size: 13px * ThemeColors.font-scale;
-                    color: ThemeColors.muted;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
-                VerticalLayout {
-                    horizontal-stretch: 1;
-                    alignment: center;
-                    spacing: 2px;
-                    AppText {
-                        text: root.song.title;
-                        font-size: 14px * ThemeColors.font-scale;
-                        color: ThemeColors.text;
-                        overflow: elide;
-                    }
-                    HorizontalLayout {
-                        height: 16px;
-                        spacing: 4px;
-                        if root.song.quality != "" : Rectangle {
-                            width: quality-badge.preferred-width + 10px;
-                            height: 16px;
-                            border-radius: 4px;
-                            background: ThemeColors.primary-soft;
-                            quality-badge := AppText {
-                                text: root.song.quality;
-                                x: 0; y: 0;
-                                width: parent.width; height: parent.height;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                                font-size: 10px * ThemeColors.font-scale;
-                                color: ThemeColors.primary;
-                            }
-                        }
-                        if root.show-source && root.song.source_label != "" : Rectangle {
-                            width: source-badge.preferred-width + 10px;
-                            height: 16px;
-                            border-radius: 4px;
-                            background: ThemeColors.border;
-                            source-badge := AppText {
-                                text: root.song.source_label;
-                                x: 0; y: 0;
-                                width: parent.width; height: parent.height;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                                font-size: 10px * ThemeColors.font-scale;
-                                color: ThemeColors.muted;
-                            }
-                        }
-                        AppText {
-                            horizontal-stretch: 1;
-                            text: root.song.artist + (root.show-album && root.song.album != "" ? " · " + root.song.album : "");
-                            font-size: 11px * ThemeColors.font-scale;
-                            color: ThemeColors.muted;
-                            overflow: elide;
-                            vertical-alignment: center;
-                        }
-                    }
-                }
-                if root.show-interval && root.song.duration != "" : AppText {
-                    text: root.song.duration;
-                    font-size: 12px * ThemeColors.font-scale;
-                    color: ThemeColors.muted;
-                    vertical-alignment: center;
-                    horizontal-alignment: center;
-                }
-            }
-            TouchArea {
-                pointer-event(e) => {
-                    if (e.kind == PointerEventKind.down) {
-                        root.pull-suppress = false;
-                        root.long-fired = false;
-                        root.pressing = true;
-                        root.pull-start = root.can-pull;
-                        root.pull-moved = false;
-                        root.pull-accum = 0px;
-                    } else if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
-                        if (e.kind == PointerEventKind.up && root.pull-moved && root.pull-accum >= 64px && !root.refreshing) {
-                            root.refresh();
-                        }
-                        root.pull-suppress = root.pull-moved;
-                        root.pressing = false;
-                        root.pull-start = false;
-                        root.pull-moved = false;
-                        root.pull-accum = 0px;
-                        root.pull-distance(0px);
-                    }
-                }
-                moved => {
-                    let dx = self.mouse-x - self.pressed-x;
-                    let dy = self.mouse-y - self.pressed-y;
-                    // 任意方向明显位移都取消长按（原版 Pressable 移动容差语义），
-                    // 避免列表下滑时仍触发多选。
-                    if (Math.abs(dx) > 8px || Math.abs(dy) > 8px) {
-                        root.pressing = false;
-                    }
-                    if (root.pull-start && root.can-pull) {
-                        if (dy > 8px && Math.abs(dx) < 18px) {
-                            root.pull-moved = true;
-                            root.pressing = false;
-                            root.pull-accum = dy;
-                            root.pull-distance(dy);
-                        } else if (dy < 0px || Math.abs(dx) > 18px) {
-                            root.pressing = false;
-                            root.pull-start = false;
-                            root.pull-accum = 0px;
-                            root.pull-distance(0px);
-                        }
-                    } else if (dy < -8px || Math.abs(dx) > 8px) {
-                        root.pull-moved = true;
-                        root.pull-start = false;
-                        root.pull-suppress = true;
-                    }
-                }
-                clicked => {
-                    if (root.pull-suppress) {
-                        root.pull-suppress = false;
-                    } else if (!root.long-fired) {
-                        root.clicked();
-                    }
-                    root.long-fired = false;
-                }
-            }
-        }
-        Rectangle {
-            width: 44px;
-            height: 56px;
-            background: transparent;
-            AppText {
-                text: "⋮";
-                x: 0; y: 0;
-                width: parent.width; height: parent.height;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-                font-size: 20px * ThemeColors.font-scale;
-                color: ThemeColors.muted;
-            }
-            TouchArea {
-                clicked => {
-                    root.pressing = false;
-                    root.long-fired = true;
-                    root.more();
-                }
-            }
-        }
-    }
-    Rectangle {
-        y: parent.height - 1px;
-        height: 1px;
-        width: parent.width;
-        background: ThemeColors.border;
-    }
-
-    Timer {
-        interval: 500ms;
-        running: root.pressing;
-        triggered => {
-            root.pressing = false;
-            root.long-fired = true;
-            root.long-pressed();
-        }
-    }
-}
-
 component MyListSongRow inherits Rectangle {
     in property <SongRow> song;
     in property <int> index;
@@ -858,17 +647,18 @@ component OnlineSongList inherits Rectangle {
                     }
                 }
             }
+            // Footer：Text size 15 color c-font-label，createStyle padding 10 -> scaleSizeH(10) 上/下。
             if root.footer-text != "" : Rectangle {
-                height: 44px;
-                background: ThemeColors.background;
+                height: 2 * ThemeColors.sh(10, ThemeColors.base-scale, ThemeColors.font-scale) + 18px * ThemeColors.font-scale;
+                background: transparent;
                 AppText {
                     text: root.footer-text;
                     x: 0; y: 0;
                     width: parent.width; height: parent.height;
                     horizontal-alignment: center;
                     vertical-alignment: center;
-                    font-size: 14px * ThemeColors.font-scale;
-                    color: ThemeColors.muted;
+                    font-size: 15px * ThemeColors.font-scale;
+                    color: ThemeColors.font-label;
                 }
                 TouchArea { clicked => { if (root.footer-clickable) { root.load-more(); } } }
             }
@@ -2272,10 +2062,20 @@ export component MainWindow inherits Window {
                                                     horizontal-stretch: 1;
                                                 }
                                                 Rectangle {
-                                                    width: Math.floor(20 * ThemeColors.base-scale) * ThemeColors.font-scale * 1px;
+                                                    width: 3 * Math.floor(10 * ThemeColors.base-scale) * ThemeColors.font-scale * 1px + Math.floor(14 * ThemeColors.base-scale) * ThemeColors.font-scale * 1px;
                                                     height: 22px * ThemeColors.font-scale;
                                                     background: transparent;
-                                                    AppText { text: "\u{e917}"; font-family: "icomoon"; width: parent.width; height: parent.height; font-size: Math.floor(14 * ThemeColors.base-scale) * ThemeColors.font-scale * 1px; color: ThemeColors.font-300; horizontal-alignment: center; vertical-alignment: center; }
+                                                    AppText {
+                                                        x: Math.floor(10 * ThemeColors.base-scale) * ThemeColors.font-scale * 1px;
+                                                        text: "\u{e917}";
+                                                        font-family: "icomoon";
+                                                        width: parent.width - self.x;
+                                                        height: parent.height;
+                                                        font-size: Math.floor(14 * ThemeColors.base-scale) * ThemeColors.font-scale * 1px;
+                                                        color: ThemeColors.font-300;
+                                                        horizontal-alignment: center;
+                                                        vertical-alignment: center;
+                                                    }
                                                     TouchArea { clicked => { root.search-history-clear(); } }
                                                 }
                                             }
@@ -2312,100 +2112,61 @@ export component MainWindow inherits Window {
                                 row-more(idx) => { root.online-row-more("search", idx); }
                             }
 
-                            // SonglistList：两列歌单网格（封面占位 + 歌单名 + 来源角标）
-                            if !root.search-show-blank && root.search-type == 1 : songlist-scroll := ScrollView {
+                            // SonglistList：按 B27 Songlist/List.tsx 动态列数网格（MIN_WIDTH=scaleSizeW(110)、GAP=scaleSizeW(20)）。
+                            if !root.search-show-blank && root.search-type == 1 : SonglistGrid {
                                 vertical-stretch: 1;
-                                scrolled => {
-                                    if (root.search-can-load-more && (songlist-scroll.content-y + songlist-scroll.visible-height) >= (songlist-scroll.content-height - 100px)) {
-                                        root.search-load-more();
-                                    }
-                                }
-                                Timer {
-                                    interval: 250ms;
-                                    running: root.search-can-load-more;
-                                    triggered => {
-                                        if (songlist-scroll.content-height > 0px && songlist-scroll.content-height <= songlist-scroll.visible-height) {
-                                            root.search-load-more();
-                                        }
-                                    }
-                                }
-                                VerticalLayout {
-                                    spacing: 0px;
-                                    FlexboxLayout {
-                                        padding-left: 10px;
-                                        padding-right: 10px;
-                                        padding-top: 10px;
-                                        spacing: 15px;
-                                        for row[idx] in root.songlist-results : Rectangle {
-                                            width: (root.width - 35px) / 2;
-                                            height: 158px;
-                                            background: transparent;
-                                            VerticalLayout {
-                                                spacing: 5px;
-                                                Rectangle {
-                                                    height: 120px;
-                                                    border-radius: 4px;
-                                                    background: ThemeColors.surface-alt;
-                                                    if row.cover.width > 0 : Image { x: 0; y: 0; width: parent.width; height: parent.height; source: row.cover; image-fit: cover; }
-                                                    if row.cover.width == 0 : AppText { text: L10n.t_nav_songlist; width: parent.width; height: parent.height; font-size: 28px * ThemeColors.font-scale; color: ThemeColors.muted; horizontal-alignment: center; vertical-alignment: center; }
-                                                    if root.search-source == "all" : Rectangle {
-                                                        x: parent.width - self.width;
-                                                        y: 0;
-                                                        width: src-badge.preferred-width + 8px;
-                                                        height: 16px;
-                                                        background: #0000004d;
-                                                        border-bottom-left-radius: 3px;
-                                                        src-badge := AppText { text: row.source; width: parent.width; height: parent.height; font-size: 9px * ThemeColors.font-scale; color: #ffffff; horizontal-alignment: center; vertical-alignment: center; }
-                                                    }
-                                                    TouchArea { clicked => { root.open-songlist-result(idx); } }
-                                                }
-                                                AppText { text: row.title; font-size: 12px * ThemeColors.font-scale; color: ThemeColors.text; wrap: word-wrap; max-lines: 2; height: 30px; overflow: elide; }
-                                            }
-                                            TouchArea { clicked => { root.open-songlist-result(idx); } }
-                                        }
-                                    }
-                                    if root.search-footer-text != "" : Rectangle {
-                                        height: 40px;
-                                        background: transparent;
-                                        AppText {
-                                            text: root.search-footer-text;
-                                            x: 0;
-                                            y: 0;
-                                            width: parent.width;
-                                            height: parent.height;
-                                            font-size: 15px * ThemeColors.font-scale;
-                                            color: ThemeColors.muted;
-                                            horizontal-alignment: center;
-                                            vertical-alignment: center;
-                                        }
-                                        TouchArea { clicked => { if (root.search-footer-clickable) { root.search-load-more(); } } }
-                                    }
-                                }
+                                songs: root.songlist-results;
+                                footer-text: root.search-footer-text;
+                                footer-clickable: root.search-footer-clickable;
+                                can-load-more: root.search-can-load-more;
+                                refreshing: root.search-refreshing;
+                                show-source: root.search-source == "all";
+                                open-result(idx) => { root.open-songlist-result(idx); }
+                                load-more => { root.search-load-more(); }
+                                refresh => { root.search-refresh(); }
                             }
                         }
 
-                        // TipList 浮层（原版 zIndex 10 覆盖内容区；点击空白收起）
+                        // SearchTipList（B27 components/SearchTipList）：容器背景 c-content-background，elevation 2，
+                        // maxHeight 80%；每项高 scaleSizeH(36)、paddingLeft/Right scaleSizeW(15)、Text 默认 size15 单行。
                         if root.search-tips-visible && root.search-tips.length > 0 : Rectangle {
                             x: 0;
                             y: 0;
                             width: parent.width;
                             height: parent.height;
                             background: transparent;
-                            VerticalLayout {
-                                spacing: 0px;
-                                Rectangle {
-                                    height: root.search-tips.length * 36px;
-                                    background: ThemeColors.surface;
+                            TouchArea {
+                                x: 0;
+                                y: 0;
+                                width: parent.width;
+                                height: parent.height;
+                                clicked => { root.search-hide-tips(); }
+                            }
+                            Rectangle {
+                                x: 0;
+                                y: 0;
+                                width: parent.width;
+                                height: Math.min(root.search-tips.length * ThemeColors.sh(36, ThemeColors.base-scale, ThemeColors.font-scale), parent.height * 0.8);
+                                background: ThemeColors.content-background;
+                                clip: true;
+                                drop-shadow-color: #40000000;
+                                drop-shadow-blur: 6px;
+                                drop-shadow-offset-y: 2px;
+                                tip-scroll := ScrollView {
+                                    x: 0; y: 0;
+                                    width: parent.width;
+                                    height: parent.height;
                                     VerticalLayout {
                                         spacing: 0px;
                                         for tip in root.search-tips : Rectangle {
-                                            height: 36px;
-                                            background: ThemeColors.surface;
+                                            height: ThemeColors.sh(36, ThemeColors.base-scale, ThemeColors.font-scale);
+                                            background: transparent;
                                             AppText {
                                                 text: tip.label;
-                                                x: 15px;
-                                                width: parent.width - 30px;
-                                                height: 36px;
+                                                x: ThemeColors.sw(15, ThemeColors.base-scale, ThemeColors.font-scale);
+                                                y: 0;
+                                                width: parent.width - 2 * ThemeColors.sw(15, ThemeColors.base-scale, ThemeColors.font-scale);
+                                                height: parent.height;
                                                 vertical-alignment: center;
                                                 font-size: 15px * ThemeColors.font-scale;
                                                 color: ThemeColors.text;
@@ -2415,46 +2176,63 @@ export component MainWindow inherits Window {
                                         }
                                     }
                                 }
-                                TouchArea { vertical-stretch: 1; clicked => { root.search-hide-tips(); } }
                             }
                         }
 
-                        // SourceSelector 下拉菜单浮层（原版 DorpDownMenu + Menu）
+                        // SourceSelector 下拉菜单浮层（B27 DorpDownMenu + Menu.tsx）：
+                        // 宽度=按钮宽度（标签宽+paddingH 15*scale），菜单项高=按钮高（Search HeaderBar 高 38*scale），
+                        // 背景 c-content-background，radius 2，文本左对齐（paddingH 10*scale），active 项用 c-primary-font-active 且不可点。
                         if root.search-source-menu-open : Rectangle {
                             x: 0;
                             y: 0;
                             width: parent.width;
                             height: parent.height;
                             background: transparent;
-                            VerticalLayout {
-                                spacing: 0px;
-                                Rectangle {
-                                    x: 0;
-                                    width: 150px;
-                                    height: root.search-sources.length * 40px;
-                                    background: ThemeColors.surface;
-                                    border-width: 1px;
-                                    border-color: ThemeColors.border;
-                                    VerticalLayout {
-                                        spacing: 0px;
-                                        for s in root.search-sources : Rectangle {
-                                            height: 40px;
-                                            background: s.id == root.search-source ? ThemeColors.primary-soft : ThemeColors.surface;
-                                            AppText {
-                                                text: s.label;
-                                                x: 15px;
-                                                y: 0;
-                                                width: parent.width - 15px;
-                                                height: 40px;
-                                                vertical-alignment: center;
-                                                font-size: 15px * ThemeColors.font-scale;
-                                                color: s.id == root.search-source ? ThemeColors.primary : ThemeColors.text;
-                                            }
-                                            TouchArea { clicked => { root.search-source-changed(s.id); } }
+                            src-measure := AppText {
+                                visible: false;
+                                text: root.search-source-label;
+                                font-size: 15px * ThemeColors.font-scale;
+                            }
+                            Rectangle {
+                                x: 0;
+                                y: 0;
+                                width: src-measure.preferred-width + 2 * ThemeColors.sw(15, ThemeColors.base-scale, ThemeColors.font-scale);
+                                height: Math.min(root.search-sources.length * ThemeColors.sh(38, ThemeColors.base-scale, ThemeColors.font-scale), parent.height);
+                                background: ThemeColors.content-background;
+                                border-radius: 2px;
+                                drop-shadow-color: #40000000;
+                                drop-shadow-blur: 6px;
+                                drop-shadow-offset-y: 2px;
+                                clip: true;
+                                VerticalLayout {
+                                    spacing: 0px;
+                                    for s in root.search-sources : Rectangle {
+                                        height: ThemeColors.sh(38, ThemeColors.base-scale, ThemeColors.font-scale);
+                                        background: transparent;
+                                        AppText {
+                                            text: s.label;
+                                            x: ThemeColors.sw(10, ThemeColors.base-scale, ThemeColors.font-scale);
+                                            y: 0;
+                                            width: parent.width - 2 * ThemeColors.sw(10, ThemeColors.base-scale, ThemeColors.font-scale);
+                                            height: parent.height;
+                                            vertical-alignment: center;
+                                            horizontal-alignment: left;
+                                            font-size: 15px * ThemeColors.font-scale;
+                                            color: s.id == root.search-source ? ThemeColors.primary-font-active : ThemeColors.text;
+                                            overflow: elide;
                                         }
+                                        if s.id != root.search-source : TouchArea { clicked => { root.search-source-changed(s.id); } }
                                     }
                                 }
-                                TouchArea { vertical-stretch: 1; clicked => { root.search-source-menu-toggled(); } }
+                            }
+                            // 点击菜单外关闭（菜单区域覆盖在空白 TouchArea 之上，点击菜单项自身可命中）
+                            TouchArea {
+                                x: 0;
+                                y: 0;
+                                width: parent.width;
+                                height: parent.height;
+                                z: -1;
+                                clicked => { root.search-source-menu-toggled(); }
                             }
                         }
                     }

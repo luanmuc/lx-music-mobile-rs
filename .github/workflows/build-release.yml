@@ -21,7 +21,7 @@ jobs:
       ANDROID_PLATFORM: '35'
       ANDROID_BUILD_TOOLS_VERSION: '35.0.0'
       NDK_VERSION: '30.0.16248370'
-      RELEASE_TAG: 'v1.9.4-b27-rs.4'
+      RELEASE_TAG: 'v1.9.4-b27-rs.5'
       APK_NAME: 'lx-music-mobile-rs-1.9.4-b27-arm64-release.apk'
     steps:
       - name: Checkout
@@ -91,6 +91,6 @@ jobs:
           else
             gh release create "$RELEASE_TAG" dist/* \
               --title "落雪音乐 Rust 重写版 1.9.4-b27 (arm64)" \
-              --notes "Rust/Slint 等价重写正式 release 包（arm64-v8a）。versionName 1.9.4-b27，versionCode 399。修复启动闪退：统一 Android NDK r30 libc++ 符号（__hash_memory），并加入原生符号审计与启动诊断日志。修复中文乱码/方块：随包内置 Noto Sans CJK SC（OFL 1.1）并注册为 Slint 默认无衬线字体及 CJK 脚本回退。按 B27 重写首页共享框架：移除自创底部 5-tab 与平铺播放条，改为原版悬浮 PlayerBar、Header/SearchBar/抽屉缩放布局，并完成 Slint 共享组件拆分。自建测试签名，正式对外发布前请替换签名证书。" \
+              --notes "Rust/Slint 等价重写正式 release 包（arm64-v8a）。versionName 1.9.4-b27，versionCode 399。修复启动闪退：统一 Android NDK r30 libc++ 符号（__hash_memory），并加入原生符号审计与启动诊断日志。修复中文乱码/方块：随包内置 Noto Sans CJK SC（OFL 1.1）并注册为 Slint 默认无衬线字体及 CJK 脚本回退。按 B27 重写首页共享框架：移除自创底部 5-tab 与平铺播放条，改为原版悬浮 PlayerBar、Header/SearchBar/抽屉缩放布局，并完成 Slint 共享组件拆分。本批继续按 B27 组件树重写搜索页：OnlineList 行、歌单动态列网格、来源菜单、搜索联想浮层、空态/历史/热搜、空封面占位与语义色 token 全部按原版尺寸/颜色对齐。自建测试签名，正式对外发布前请替换签名证书。" \
               --target "$GITHUB_SHA"
           fi

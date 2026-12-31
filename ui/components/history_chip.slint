@@ -11,7 +11,7 @@ export component HistoryChip inherits Rectangle {
     callback long-pressed();
     property <float> fs: ThemeColors.font-scale;
     property <float> bs: ThemeColors.base-scale;
-    height: 24px * fs;
+    height: 2 * Math.floor(5 * bs) * fs * 1px + 15px * fs;
     width: hist-text.preferred-width + 2 * Math.floor(10 * bs) * fs * 1px;
     border-radius: 4px;
     background: ThemeColors.button-background;
@@ -40,7 +40,7 @@ export component HistoryChip inherits Rectangle {
         }
     }
     Timer {
-        interval: 600ms;
+        interval: 500ms;
         running: root.pressing;
         triggered => {
             root.long-fired = true;

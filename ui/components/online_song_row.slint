@@ -1,0 +1,227 @@
+import { ThemeColors } from "../theme.slint";
+import { AppText } from "app_text.slint";
+import { SongRow } from "../types.slint";
+
+// 对应 B27 components/OnlineList/ListItem.tsx（逐字段对照 createStyle/Badge/Icon）。
+export component OnlineSongRow inherits Rectangle {
+    in property <SongRow> song;
+    in property <int> index;
+    in property <bool> show-album: false;
+    in property <bool> show-interval: true;
+    in property <bool> show-source: false;
+    in property <bool> can-pull: false;
+    in property <bool> refreshing: false;
+    callback clicked();
+    callback long-pressed();
+    callback more();
+    callback refresh();
+    callback pull-distance(length);
+
+    property <bool> pull-start: false;
+    property <bool> pull-moved: false;
+    property <bool> pull-suppress: false;
+    property <length> pull-accum: 0px;
+    property <bool> pressing: false;
+    property <bool> long-fired: false;
+
+    // ITEM_HEIGHT = scaleSizeH(LIST_ITEM_HEIGHT=54)
+    height: ThemeColors.sh(54, ThemeColors.base-scale, ThemeColors.font-scale);
+    // 选中态 c-primary-background-hover，其余透明（露出页面底色）
+    background: root.song.selected ? ThemeColors.primary-background-hover : ThemeColors.background;
+
+    HorizontalLayout {
+        spacing: 0px;
+        padding-right: ThemeColors.sw(2, ThemeColors.base-scale, ThemeColors.font-scale);
+        // listItemLeft：flex 1 的点击区（下拉刷新手势、长按多选、点击播放）
+        Rectangle {
+            horizontal-stretch: 1;
+            height: parent.height;
+            clip: true;
+            HorizontalLayout {
+                spacing: 0px;
+                padding-left: 0px;
+                padding-right: ThemeColors.sw(2, ThemeColors.base-scale, ThemeColors.font-scale);
+                // sn：width scaleSizeW(38)，textAlign center，paddingLeft/Right 3，size 13，color c-300
+                AppText {
+                    width: ThemeColors.sw(38, ThemeColors.base-scale, ThemeColors.font-scale);
+                    height: parent.height;
+                    text: "" + (root.index + 1);
+                    font-size: 13px * ThemeColors.font-scale;
+                    color: ThemeColors.font-300;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                // itemInfo：flexGrow 1 / flexShrink 1，paddingRight scaleSizeW(2)
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 0px;
+                    AppText {
+                        text: root.song.title;
+                        font-size: 15px * ThemeColors.font-scale;
+                        color: ThemeColors.text;
+                        overflow: elide;
+                    }
+                    // listItemSingle：paddingTop scaleSizeH(2)，flexDirection row，alignItems center
+                    HorizontalLayout {
+                        height: ThemeColors.sh(2, ThemeColors.base-scale, ThemeColors.font-scale) + 15px * ThemeColors.font-scale;
+                        spacing: 0px;
+                        padding-top: ThemeColors.sh(2, ThemeColors.base-scale, ThemeColors.font-scale);
+                        // Badge：Text size 9，marginRight scaleSizeW(5)，fontWeight 400（不缩放字号，仅 setSpText(9)）
+                        if root.song.quality == "24bit" || root.song.quality == "SQ" : Rectangle {
+                            width: ThemeColors.sw(5, ThemeColors.base-scale, ThemeColors.font-scale) + qb.preferred-width;
+                            height: parent.height;
+                            background: transparent;
+                            qb := AppText {
+                                x: 0;
+                                width: parent.width - ThemeColors.sw(5, ThemeColors.base-scale, ThemeColors.font-scale);
+                                height: parent.height;
+                                text: root.song.quality;
+                                font-size: 9px * ThemeColors.font-scale;
+                                font-weight: 400;
+                                color: ThemeColors.badge-secondary;
+                                vertical-alignment: center;
+                            }
+                        }
+                        if root.song.quality == "HQ" : Rectangle {
+                            width: ThemeColors.sw(5, ThemeColors.base-scale, ThemeColors.font-scale) + qh.preferred-width;
+                            height: parent.height;
+                            background: transparent;
+                            qh := AppText {
+                                x: 0;
+                                width: parent.width - ThemeColors.sw(5, ThemeColors.base-scale, ThemeColors.font-scale);
+                                height: parent.height;
+                                text: root.song.quality;
+                                font-size: 9px * ThemeColors.font-scale;
+                                font-weight: 400;
+                                color: ThemeColors.badge-tertiary;
+                                vertical-alignment: center;
+                            }
+                        }
+                        // showSource：Badge type="tertiary"（c-badge-tertiary；source 全量时显示）
+                        if root.show-source && root.song.source_label != "" : Rectangle {
+                            width: ThemeColors.sw(5, ThemeColors.base-scale, ThemeColors.font-scale) + sb.preferred-width;
+                            height: parent.height;
+                            background: transparent;
+                            sb := AppText {
+                                x: 0;
+                                width: parent.width - ThemeColors.sw(5, ThemeColors.base-scale, ThemeColors.font-scale);
+                                height: parent.height;
+                                text: root.song.source_label;
+                                font-size: 9px * ThemeColors.font-scale;
+                                font-weight: 400;
+                                color: ThemeColors.badge-tertiary;
+                                vertical-alignment: center;
+                            }
+                        }
+                        // singer：size 11，color c-500，fontWeight 300，numberOfLines 1
+                        AppText {
+                            horizontal-stretch: 1;
+                            text: root.song.artist + (root.show-album && root.song.album != "" ? " · " + root.song.album : "");
+                            font-size: 11px * ThemeColors.font-scale;
+                            font-weight: 300;
+                            color: ThemeColors.font-500;
+                            overflow: elide;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+                // interval：size 12，color c-250，numberOfLines 1
+                if root.show-interval && root.song.duration != "" : AppText {
+                    text: root.song.duration;
+                    font-size: 12px * ThemeColors.font-scale;
+                    color: ThemeColors.font-250;
+                    vertical-alignment: center;
+                    horizontal-alignment: center;
+                }
+            }
+            TouchArea {
+                pointer-event(e) => {
+                    if (e.kind == PointerEventKind.down) {
+                        root.pull-suppress = false;
+                        root.long-fired = false;
+                        root.pressing = true;
+                        root.pull-start = root.can-pull;
+                        root.pull-moved = false;
+                        root.pull-accum = 0px;
+                    } else if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
+                        if (e.kind == PointerEventKind.up && root.pull-moved && root.pull-accum >= 64px && !root.refreshing) {
+                            root.refresh();
+                        }
+                        root.pull-suppress = root.pull-moved;
+                        root.pressing = false;
+                        root.pull-start = false;
+                        root.pull-moved = false;
+                        root.pull-accum = 0px;
+                        root.pull-distance(0px);
+                    }
+                }
+                moved => {
+                    let dx = self.mouse-x - self.pressed-x;
+                    let dy = self.mouse-y - self.pressed-y;
+                    if (Math.abs(dx) > 8px || Math.abs(dy) > 8px) {
+                        root.pressing = false;
+                    }
+                    if (root.pull-start && root.can-pull) {
+                        if (dy > 8px && Math.abs(dx) < 18px) {
+                            root.pull-moved = true;
+                            root.pressing = false;
+                            root.pull-accum = dy;
+                            root.pull-distance(dy);
+                        } else if (dy < 0px || Math.abs(dx) > 18px) {
+                            root.pressing = false;
+                            root.pull-start = false;
+                            root.pull-accum = 0px;
+                            root.pull-distance(0px);
+                        }
+                    } else if (dy < -8px || Math.abs(dx) > 8px) {
+                        root.pull-moved = true;
+                        root.pull-start = false;
+                        root.pull-suppress = true;
+                    }
+                }
+                clicked => {
+                    if (root.pull-suppress) {
+                        root.pull-suppress = false;
+                    } else if (!root.long-fired) {
+                        root.clicked();
+                    }
+                    root.long-fired = false;
+                }
+            }
+        }
+        // moreButton：height 80%，paddingLeft/Right scaleSizeW(16)，Icon dots-vertical size 12（scaleSizeW(12)），color c-350
+        Rectangle {
+            width: 2 * ThemeColors.sw(16, ThemeColors.base-scale, ThemeColors.font-scale) + ThemeColors.sw(12, ThemeColors.base-scale, ThemeColors.font-scale);
+            height: parent.height * 0.8;
+            background: transparent;
+            AppText {
+                text: "\u{e913}";
+                x: 0; y: 0;
+                width: parent.width; height: parent.height;
+                font-family: "icomoon";
+                font-size: ThemeColors.sw(12, ThemeColors.base-scale, ThemeColors.font-scale);
+                color: ThemeColors.font-350;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            TouchArea {
+                clicked => {
+                    root.pressing = false;
+                    root.long-fired = true;
+                    root.more();
+                }
+            }
+        }
+    }
+
+    Timer {
+        interval: 500ms;
+        running: root.pressing;
+        triggered => {
+            root.pressing = false;
+            root.long-fired = true;
+            root.long-pressed();
+        }
+    }
+}

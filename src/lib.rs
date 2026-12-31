@@ -98,19 +98,25 @@ fn load_cover_image(app: &AppController, url: &str) -> slint::Image {
 fn make_songlist_rows(app: &AppController, items: &[Value]) -> ModelRc<SongRow> {
     let rows: Vec<SongRow> = items
         .iter()
-        .map(|item| {
+        .enumerate()
+        .map(|(idx, item)| {
             let url = item.get("img").and_then(Value::as_str).unwrap_or("");
+            let source = row_source(item);
             SongRow {
                 cover: load_cover_image(app, url),
                 title: row_title(item).into(),
                 artist: row_artist(item).into(),
                 duration: row_duration(item).into(),
-                source: row_source(item).into(),
-                source_label: String::new().into(),
+                source_label: if source.is_empty() {
+                    String::new().into()
+                } else {
+                    search_source_label_for(app, &source).into()
+                },
+                source: source.into(),
                 album: String::new().into(),
                 quality: String::new().into(),
                 selected: false,
-                idx: 0,
+                idx: idx as i32,
             }
         })
         .collect();
@@ -3445,6 +3451,13 @@ fn apply_theme(ui: &MainWindow, app: &AppController) {
     global.set_primary_dark_100_alpha_600(parse(palette.primary_dark_100_600, global.get_primary_dark_100_alpha_600()));
     global.set_font_500(parse(palette.font_500, global.get_font_500()));
     global.set_font_300(parse(palette.font_300, global.get_font_300()));
+    global.set_font_label(parse(palette.font_label, global.get_font_label()));
+    global.set_font_250(parse(palette.font_250, global.get_font_250()));
+    global.set_font_350(parse(palette.font_350, global.get_font_350()));
+    global.set_primary_background_hover(parse(palette.primary_background_hover, global.get_primary_background_hover()));
+    global.set_badge_primary(parse(palette.badge_primary, global.get_badge_primary()));
+    global.set_badge_secondary(parse(palette.badge_secondary, global.get_badge_secondary()));
+    global.set_badge_tertiary(parse(palette.badge_tertiary, global.get_badge_tertiary()));
     global.set_font_scale(app.common.state.font_size as f32);
     global.set_is_dark(palette.is_dark);
     ui.set_home_drawer_left(

@@ -374,3 +374,11 @@ cd /home/user/Doubao/chats/38461586906884098/lx-music-mobile-rs
 - 验证：`cargo check --lib` 0 warning；`CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_TEST_INCREMENTAL=false CARGO_PROFILE_TEST_CODEGEN_UNITS=256 cargo test --lib -q` → **535 passed / 0 failed**；Android `cargo check --target aarch64-linux-android --lib`（NDK r30 环境）通过。
 - 云端构建：run https://github.com/luanmuc/lx-music-mobile-rs/actions/runs/52879723087 成功，Release `v1.9.4-b27-rs.4`，APK 32,955,359 bytes，sha256 `88c329c807288f07484c8fb422114daa4096be0812d617176990bfe81d5450f4`；本地下载 sha256 一致，apksigner v1/v2 通过，aapt 包信息 package `com.luanmuc.lxmusic.rs`、versionCode 399、versionName 1.9.4-b27、minSdk 21/targetSdk 29、compileSdk 35；workflow 首次 run `52878980873` 在 `:app:packageRelease` 失败、第二次加 `--stacktrace` 重跑成功。直链：https://github.com/luanmuc/lx-music-mobile-rs/releases/download/v1.9.4-b27-rs.4/lx-music-mobile-rs-1.9.4-b27-arm64-release.apk ；校验文件：https://github.com/luanmuc/lx-music-mobile-rs/releases/download/v1.9.4-b27-rs.4/SHA256SUMS.txt。
 - 未完成：搜索结果/歌单/排行榜/收藏/下载/设置/播放详情等页面仍为旧近似实现，继续逐页按 B27 组件树重写。
+
+
+## 第八十八批（2026-12-31）搜索页按 B27 组件树重写
+
+- ThemePalette 重生成 47 字段（补 c-450/c-250/c-350/c-badge-primary/secondary/tertiary/c-primary-background-hover，恢复内建 bg-image）；ThemeColors 增加 sw/sh 纯函数。
+- 新组件：`ui/types.slint`、`ui/components/empty_pic.slint`、`ui/components/online_song_row.slint`、`ui/components/songlist_grid.slint`；重写搜索页 OnlineList 行/footer、歌单动态列网格、SourceSelector Menu、SearchTipList、SearchTypeTab 1.4px 下划线、HistoryChip 高度与 500ms 长按、历史清空按钮尺寸。
+- Rust：`make_songlist_rows` 修复 idx 全部为 0 与 source_label 为空。
+- 验证：`cargo check --lib` 0 warning；`CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_TEST_INCREMENTAL=false CARGO_PROFILE_TEST_CODEGEN_UNITS=256 cargo test --lib -q` → 535 passed / 0 failed；Android `cargo check --target aarch64-linux-android --lib` 通过。

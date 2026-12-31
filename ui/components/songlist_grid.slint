@@ -1,0 +1,133 @@
+import { ScrollView } from "std-widgets.slint";
+import { ThemeColors } from "../theme.slint";
+import { AppText } from "app_text.slint";
+import { EmptyPic } from "empty_pic.slint";
+import { SongRow } from "../types.slint";
+
+// 对应 B27 screens/Home/Views/SongList/components/Songlist/{index,List,ListItem}.tsx。
+export component SonglistGrid inherits Rectangle {
+    in property <[SongRow]> songs: [];
+    in property <string> footer-text: "";
+    in property <bool> footer-clickable: false;
+    in property <bool> can-load-more: false;
+    in property <bool> refreshing: false;
+    in property <bool> show-source: false;
+    callback open-result(int);
+    callback load-more();
+    callback refresh();
+
+    property <float> bs: ThemeColors.base-scale;
+    property <float> fsc: ThemeColors.font-scale;
+    property <float> w: root.width / 1px;
+    property <float> gap: Math.floor(20 * bs) * fsc;
+    property <float> minw: Math.floor(110 * bs) * fsc;
+    property <float> n: Math.min(root.w / (root.minw + root.gap), 10);
+    property <float> itemw: Math.floor((root.w - root.gap) / root.n);
+    property <int> num: Math.max(Math.floor(root.w / root.itemw), 2);
+    property <float> roww: (root.w - root.gap) / root.num;
+    property <float> margin1: Math.floor(10 * bs) * fsc;
+    property <float> cardgap: Math.floor(15 * bs) * fsc;
+    property <float> cardw: root.roww - root.cardgap;
+    property <float> pad: Math.floor(10 * bs) * fsc;
+    property <length> title-h: 30px * fsc;
+    property <float> slot-h: self.cardw + self.margin1 * 2 + 2 * Math.floor(5 * bs) * fsc + 30 * fsc;
+
+    songlist-scroll := ScrollView {
+        x: 0; y: 0;
+        width: parent.width; height: parent.height;
+        scrolled => {
+            if (root.can-load-more && (songlist-scroll.content-y + songlist-scroll.visible-height) >= (songlist-scroll.content-height - songlist-scroll.visible-height * 0.4)) {
+                root.load-more();
+            }
+        }
+        Timer {
+            interval: 250ms;
+            running: root.can-load-more;
+            triggered => {
+                if (songlist-scroll.content-height > 0px && songlist-scroll.content-height <= songlist-scroll.visible-height) {
+                    root.load-more();
+                }
+            }
+        }
+        VerticalLayout {
+            spacing: 0px;
+            FlexboxLayout {
+                padding-left: root.pad * 1px;
+                padding-right: root.pad * 1px;
+                spacing: 0px;
+                for row[idx] in root.songs : Rectangle {
+                    width: root.roww * 1px;
+                    height: root.slot-h * 1px;
+                    background: transparent;
+                    // listItem：margin 10(scale)，width = rowWidth - gap(scaleSizeW(15))
+                    Rectangle {
+                        x: root.margin1 * 1px;
+                        y: root.margin1 * 1px;
+                        width: root.cardw * 1px;
+                        // listItemImg：背景 c-content-background，radius 4，marginBottom scaleSizeH(5)
+                        Rectangle {
+                            width: parent.width;
+                            height: root.cardw * 1px;
+                            border-radius: 4px;
+                            background: ThemeColors.content-background;
+                            clip: true;
+                            if row.cover.width > 0 : Image { x: 0; y: 0; width: parent.width; height: parent.height; source: row.cover; image-fit: cover; }
+                            if row.cover.width == 0 : EmptyPic { width: parent.width; height: parent.height; }
+                            // sourceLabel：top 0 right 0，padding L/R 4、paddingBottom 2（scaleSize），borderBottomLeftRadius 3，底色 rgba(0,0,0,0.3)，Text size 9 白色
+                            if root.show-source && row.source != "" : Rectangle {
+                                x: parent.width - self.width;
+                                y: 0;
+                                width: src-label.preferred-width + 2 * ThemeColors.sw(4, root.bs, root.fsc);
+                                height: 9px * root.fsc * 1.2 + ThemeColors.sh(2, root.bs, root.fsc);
+                                background: #0000004d;
+                                border-bottom-left-radius: 3px;
+                                src-label := AppText {
+                                    x: ThemeColors.sw(4, root.bs, root.fsc);
+                                    y: 0;
+                                    width: parent.width - 2 * ThemeColors.sw(4, root.bs, root.fsc);
+                                    height: parent.height;
+                                    text: row.source_label != "" ? row.source_label : row.source;
+                                    font-size: 9px * root.fsc;
+                                    color: #ffffff;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                            }
+                            TouchArea { clicked => { root.open-result(row.idx); } }
+                        }
+                        // listItemTitle：Text size 12，marginBottom scaleSizeH(5)，numberOfLines 2
+                        AppText {
+                            y: root.cardw * 1px + ThemeColors.sh(5, root.bs, root.fsc);
+                            width: parent.width;
+                            height: root.title-h;
+                            text: row.title;
+                            font-size: 12px * root.fsc;
+                            color: ThemeColors.text;
+                            wrap: word-wrap;
+                            max-lines: 2;
+                            overflow: elide;
+                            vertical-alignment: top;
+                            TouchArea { clicked => { root.open-result(row.idx); } }
+                        }
+                    }
+                }
+            }
+            // Footer：Text size 15 color c-font-label，padding 10(scaleSizeH)
+            if root.footer-text != "" : Rectangle {
+                height: 2 * ThemeColors.sh(10, root.bs, root.fsc) + 18px * root.fsc;
+                background: transparent;
+                AppText {
+                    text: root.footer-text;
+                    x: 0; y: 0;
+                    width: parent.width; height: parent.height;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    font-size: 15px * root.fsc;
+                    color: ThemeColors.font-label;
+                }
+                TouchArea { clicked => { if (root.footer-clickable) { root.load-more(); } } }
+            }
+        }
+    }
+}

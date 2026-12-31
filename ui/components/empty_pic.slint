@@ -1,0 +1,25 @@
+import { ThemeColors } from "../theme.slint";
+import { AppText } from "app_text.slint";
+
+// 对应 B27 components/common/Image.tsx EmptyPic：背景 primary-light-900-alpha-200，
+// L/X 字号 width*0.36、色 primary-light-400-alpha-200、间距 size*0.1。
+export component EmptyPic inherits Rectangle {
+    in property <length> radius: 4px;
+    property <float> s: Math.min(root.width, root.height) / 1px * 0.36;
+    background: ThemeColors.primary-light-900-alpha-200;
+    border-radius: root.radius;
+    HorizontalLayout {
+        alignment: center;
+        spacing: root.s * ThemeColors.font-scale * 0.1 * 1px;
+        AppText {
+            text: "L";
+            font-size: root.s * ThemeColors.font-scale * 1px;
+            color: ThemeColors.primary-light-400-alpha-200;
+        }
+        AppText {
+            text: "X";
+            font-size: root.s * ThemeColors.font-scale * 1px;
+            color: ThemeColors.primary-light-400-alpha-200;
+        }
+    }
+}

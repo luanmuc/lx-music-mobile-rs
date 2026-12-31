@@ -26,9 +26,9 @@ export component SearchTypeTab inherits Rectangle {
     }
     Rectangle {
         x: root.pad-h + root.text-pad-h;
-        y: label-text.y + label-text.height - 3px;
+        y: label-text.y + label-text.height - 1.4px;
         width: label-text.width;
-        height: 3px;
+        height: 1.4px;
         background: root.active ? ThemeColors.primary-light-100-alpha-800 : transparent;
     }
     TouchArea { clicked => { root.clicked(); } }
